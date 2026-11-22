@@ -119,6 +119,14 @@ label.check input{width:18px;height:18px;accent-color:var(--accent);margin:0}
 a{color:var(--accent)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.precheck{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:4px}
+.pc-item{border-left:4px solid var(--warn);background:rgba(242,176,94,.08);border-radius:6px;padding:8px 10px;margin-top:8px;font-size:14px}
+.pc-item.bad{border-color:var(--danger);background:rgba(255,138,112,.09)}
+.pc-item.ok{border-color:var(--ok);background:rgba(91,208,139,.08)}
+.pc-item b{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:2px}
+.pc-item q{quotes:none;background:rgba(255,255,255,.06);padding:0 4px;border-radius:4px}
+.pc-fix{margin-top:4px;color:var(--ok)}
+.pc-apply{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
 </style>
 </head>
 <body>
@@ -270,6 +278,10 @@ a{color:var(--accent)}
       <textarea id="caption" rows="10"></textarea>
       <div><label class="lbl" for="hashtags">해시태그</label><textarea id="hashtags" rows="2"></textarea></div>
       <div class="row"><button id="copyCap">본문 + 해시태그 복사</button><span class="status" id="copyStatus"></span></div>
+      <div class="precheck">
+        <div class="row"><button id="preCheck" type="button">올리기 전 점검</button><span class="status" id="preStatus">사실 · 단정 · 민감한 단어 · 기사 문장 베끼기를 확인해요</span></div>
+        <div id="preOut"></div>
+      </div>
     </div>
   </section>
   <section class="panel" style="grid-area:reels">
@@ -654,6 +666,7 @@ function syncMode(){
 $('#modeSeg').addEventListener('click', e => { const v = e.target.dataset && e.target.dataset.v; if (!v) return; C().mode = v; persist(); syncMode(); renderTabs(); });
 function syncAll(){
   const c = C();
+  if (preFor !== active && $('#preOut')){ $('#preOut').textContent = ''; preFor = -2; }
   syncMode();
   fillFontSelect();
   $('#url').value = c.url; $('#article').value = c.article;
@@ -751,6 +764,110 @@ async function copyText(text, statusEl, fallbackEl){
 $('#copyPrompt').onclick = () => copyText(($('#imgPrompt').value.trim() + '\n\n세로 4:5 비율, 글자·로고 없이, 아래쪽은 제목을 얹을 수 있게 차분하고 어둡게.').trim(), $('#promptStatus'), $('#imgPrompt'));
 $('#autoImg').checked = settings.autoImg;
 $('#autoImg').addEventListener('change', e => { settings.autoImg = e.target.checked; store.set('settings', settings); });
+// ---------- 올리기 전 점검 ----------
+const SENSITIVE = [
+  [/성폭행|강간|윤간/g, '성범죄 의혹', 'bad'], [/성추행|성희롱/g, '성범죄 의혹', 'warn'],
+  [/살해|살인|토막|참수/g, '숨지게 한 사건', 'bad'], [/자살|극단적\s*선택|투신/g, '스스로 생을 마감 (방법은 쓰지 않기)', 'bad'],
+  [/마약|필로폰|대마/g, '약물 (사건 표현으로)', 'warn'], [/시체|시신/g, '숨진 채 발견', 'warn'],
+  [/학대|(?<!성)폭행|총격|테러|흉기/g, '사건 표현으로 순화', 'warn'], [/나체|알몸|음란/g, '삭제 권장', 'bad']
+];
+const ABSOLUTE = /아무도|모두가|모든 사람|결국|절대|무조건|100\s*%|전부|완전히|드디어 밝혀/g;
+function pcEsc(t){ return String(t).replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
+function localCheck(c){
+  const out = [], parts = {제목:plainT(c.title), '보조 문구':c.sub || '', 본문:c.captions[c.capType] || '', 해시태그:c.hashtags || ''};
+  for (const [where, txt] of Object.entries(parts)){
+    for (const [re, alt, lv] of SENSITIVE){ const m = txt.match(re); if (m) out.push({lv: (where === '제목' || where === '보조 문구') ? lv : 'warn', where, type:'민감한 단어', text:[...new Set(m)].join(', '), why:(where === '제목' || where === '보조 문구') ? '이미지 속 큰 글씨는 인스타가 읽어요. 자극적인 단어는 추천 노출이 줄 수 있어요.' : '본문·해시태그의 자극적인 단어도 노출에 영향을 줄 수 있어요.', fix:alt}); }
+    if (where === '제목' || where === '보조 문구'){ const m = txt.match(ABSOLUTE); if (m) out.push({lv:'warn', where, type:'단정 표현', text:[...new Set(m)].join(', '), why:'기사에 정말 그렇게 나와 있는지 확인하세요. 과장된 단정은 사실과 달라질 수 있어요.', fix:'"형사 처벌은 없었다"처럼 범위를 정확히'}); }
+  }
+  if (c.mode !== 'topic'){
+    const art = (c.article || '').replace(/\s+/g, '');
+    if (art.length > 60){
+      const N = 20, set = new Set(); for (let i = 0; i + N <= art.length; i++) set.add(art.slice(i, i + N));
+      for (const [where, txt] of Object.entries(parts)){
+        const pos = []; for (let k = 0; k < txt.length; k++) if (!/\s/.test(txt[k])) pos.push(k);
+        const t = txt.replace(/\s+/g, ''); let hit = '';
+        for (let i = 0; i + N <= t.length; i++){ if (set.has(t.slice(i, i + N))){ let j = i + N; while (j < t.length && art.includes(t.slice(i, j + 1))) j++; hit = txt.slice(pos[i], pos[j - 1] + 1).replace(/\s+/g, ' '); break; } }
+        if (hit) out.push({lv:'bad', where, type:'기사 문장 그대로', text:hit.slice(0, 40) + (hit.length > 40 ? '…' : ''), why:'기사 문장을 그대로 옮기면 저작권 문제가 될 수 있어요.', fix:'내 말로 바꿔 쓰기 (AI 점검이 고친 안을 줘요)'});
+      }
+    }
+    if (!(c.source || '').trim() || /기사 원문/.test(c.source)) out.push({lv:'warn', where:'출처', type:'출처', text:c.source || '없음', why:'언론사 이름을 정확히 적어두면 좋아요.', fix:'예: 출처: BBC 코리아'});
+  }
+  return out;
+}
+function checkPrompt(c){
+  const news = c.mode !== 'topic';
+  return `너는 인스타그램 카드뉴스를 올리기 전에 검토하는 꼼꼼한 편집장이야.
+${news ? '아래 [기사]를 기준으로' : '아래 내용을'} [카드]를 점검한다. 문제가 있는 것만 찾아라.
+
+점검 항목
+1. 사실: ${news ? '기사에 없는 내용, 숫자·날짜·주체가 다른 내용, 기사보다 부풀린 내용 (예: 학교 징계는 있었는데 "아무도 처벌받지 않았다")' : '확인할 수 없는 사실 단정, 지어낸 명언'}
+2. 단정: 수사·재판 중인 일을 유죄로 단정, 피의자 신상·국적 강조, "아무도/모두/결국/절대" 같은 과장
+3. 민감한 단어: 성범죄·자살·살해·마약 등 자극적인 단어 (특히 이미지에 들어가는 제목·보조 문구)
+4. 저작권: 기사 문장을 그대로 옮긴 부분
+5. 기타: 피해자 2차 피해, 혐오·차별 표현
+
+고친 안 작성 규칙: 사실은 ${news ? '기사' : '원문'} 범위 안에서만. 궁금증은 살리되 자극적이지 않게. 제목은 14~26자, 줄 나눌 곳에 \\n, 가장 중요한 단어 하나를 [대괄호]로. 보조 문구는 35자 이내, 대괄호 없이. 본문은 원래 길이와 구성을 유지하고 문제 부분만 고친다.
+
+JSON 하나만 출력:
+{"issues":[{"where":"제목|보조 문구|본문|해시태그","type":"사실|단정|민감한 단어|저작권|기타","level":"bad|warn","text":"문제 문구","why":"이유 한 줄","fix":"바꿀 말"}],
+ "safe_title":"고친 제목 (문제 없으면 원래 제목)","safe_sub":"고친 보조 문구","safe_caption":"고친 본문","safe_hashtags":"고친 해시태그 (공백으로 구분)"}
+
+[카드]
+제목: ${plainT(c.title)}
+보조 문구: ${c.sub || ''}
+꼬리표: ${c.tag || ''}
+본문:
+${c.captions[c.capType] || ''}
+해시태그: ${c.hashtags || ''}
+출처 표시: ${c.source || ''}
+${news ? `
+[기사]
+<<<
+${(c.article || '').slice(0, 15000)}
+>>>` : `
+[주제]
+${(c.article || '').slice(0, 3000)}`}`;
+}
+var preFor = -1;
+function renderPre(items, ai){
+  const el = $('#preOut'); el.textContent = '';
+  if (!items.length){ const d = document.createElement('div'); d.className = 'pc-item ok'; d.textContent = ai ? '문제가 될 만한 부분을 찾지 못했어요. 그래도 숫자와 이름은 한 번 더 확인해 주세요.' : '바로 보이는 문제는 없어요.'; el.append(d); }
+  for (const it of items){
+    const d = document.createElement('div'); d.className = 'pc-item' + (it.lv === 'bad' || it.level === 'bad' ? ' bad' : '');
+    d.innerHTML = `<b>${pcEsc(it.where || '')} · ${pcEsc(it.type || '')}${it.src ? ' · ' + it.src : ''}</b><q>${pcEsc(it.text || '')}</q> ${pcEsc(it.why || '')}` + (it.fix ? `<div class="pc-fix">→ ${pcEsc(it.fix)}</div>` : '');
+    el.append(d);
+  }
+  if (ai){
+    const c = C(), box = document.createElement('div'); box.className = 'pc-apply';
+    const mk = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'small'; b.textContent = label; b.onclick = () => { fn(); persist(); syncAll(); requestRender(); b.disabled = true; b.textContent = label + ' ✓'; }; box.append(b); };
+    if (ai.safe_title && plainT(ai.safe_title) !== plainT(c.title)) mk('고친 제목 적용', () => { const t = ai.safe_title.replace(/\\n/g, '\n').trim(); c.title = t; if (!c.titles.includes(t)) c.titles.unshift(t); c.titles = c.titles.slice(0, 6); });
+    if (ai.safe_sub && ai.safe_sub.trim() !== (c.sub || '').trim()) mk('고친 보조 문구 적용', () => { c.sub = ai.safe_sub.replace(/[\[\]［］【】〔〕]/g, '').trim(); });
+    if (ai.safe_caption && ai.safe_caption.trim() !== (c.captions[c.capType] || '').trim()) mk('고친 본문 적용', () => { c.captions[c.capType] = ai.safe_caption.trim(); });
+    if (ai.safe_hashtags && ai.safe_hashtags.trim() !== (c.hashtags || '').trim()) mk('고친 해시태그 적용', () => { c.hashtags = ai.safe_hashtags.trim(); });
+    if (box.childNodes.length){
+      const prev = document.createElement('div'); prev.className = 'pc-item ok';
+      prev.innerHTML = `<b>AI가 고친 안</b>${ai.safe_title ? '제목: <q>' + pcEsc(plainT(ai.safe_title.replace(/\\n/g, ' '))) + '</q><br>' : ''}${ai.safe_sub ? '보조 문구: <q>' + pcEsc(ai.safe_sub) + '</q>' : ''}`;
+      el.append(prev, box);
+    }
+  }
+}
+$('#preCheck').onclick = async () => {
+  const c = C(), st = $('#preStatus'), btn = $('#preCheck'); preFor = active;
+  if (!c.title && !(c.captions[c.capType] || '').trim()){ st.className = 'status err'; st.textContent = '먼저 카드를 만들어 주세요.'; return; }
+  const local = localCheck(c).map(x => Object.assign(x, {src:'바로 점검'}));
+  renderPre(local, null);
+  if (!settings.apiKey){ st.className = 'status'; st.textContent = 'API 키가 있으면 AI가 사실까지 확인하고 고친 안을 줘요.'; return; }
+  btn.disabled = true; st.className = 'status'; st.textContent = 'AI가 기사와 비교해 점검하는 중…';
+  try{
+    const d = parseJSON(await gemText(checkPrompt(c), {json:true}));
+    if (preFor !== active) return;
+    const ai = (Array.isArray(d.issues) ? d.issues : []).filter(x => x && x.text).map(x => Object.assign(x, {lv:x.level, src:'AI 점검'}));
+    renderPre(local.concat(ai), d);
+    const bad = local.concat(ai).filter(x => x.lv === 'bad').length;
+    st.className = bad ? 'status err' : 'status ok'; st.textContent = bad ? `꼭 고칠 곳 ${bad}개가 있어요. 아래 고친 안을 확인하세요.` : (local.length + ai.length ? '조금 다듬으면 좋을 곳이 있어요.' : '점검 완료: 큰 문제 없어요.');
+  }catch(e){ st.className = 'status err'; st.textContent = e.message || 'AI 점검에 실패했어요. 다시 눌러 주세요.'; }
+  finally{ btn.disabled = false; }
+};
 $('#copyCap').onclick =() => copyText(($('#caption').value.trim() + '\n\n' + $('#hashtags').value.trim()).trim(), $('#copyStatus'), $('#caption'));
 
 // ---------- settings ----------
@@ -842,7 +959,11 @@ async function gemImage(prompt, aspect){
 const RULES = `규칙
 - 기사에 있는 사실만 쓴다. 숫자·이름·날짜를 바꾸거나 지어내지 않는다. 궁금증은 만들되 내용과 어긋나는 낚시나 허위 단정은 금지.
 - 기사 문장을 그대로 옮기지 말고 새 문장으로 쓴다.
-- 사건·사고 피해자를 조롱하거나 자극적으로 소비하지 않는다.`;
+- 사건·사고 피해자를 조롱하거나 자극적으로 소비하지 않는다.
+- 수사·재판 중인 일은 '의혹', '혐의'로 쓰고 유죄로 단정하지 않는다. 피의자의 국적·출신·신상을 강조하지 않는다.
+- "아무도", "모두", "결국", "절대", "100%" 같은 전체 단정은 기사에 그 사실이 분명히 있을 때만 쓴다. 예) 형사 기소만 안 됐고 학교 징계는 있었다면 "아무도 처벌받지 않았다"가 아니라 "형사 처벌은 없었다".
+- 제목·sub(이미지에 크게 들어가는 글)에는 성폭행·강간·살해·자살·마약 같은 자극적인 단어 대신 보도 표현을 쓴다. 예) 성폭행 → 성범죄 의혹, 살해 → 숨지게 한 사건, 자살 → 스스로 생을 마감. 피해 장면을 묘사하지 않는다.
+- 기사 문장을 12자 넘게 그대로 이어 쓰지 않는다.`;
 const TOPIC_RULES = `규칙
 - 훈계·설교조 금지. 독자 옆에서 말하듯, 구체적인 장면이나 상황 하나로 시작한다.
 - 실존 인물이 했다는 명언을 지어내거나, 출처가 불확실한 명언을 쓰지 않는다. 고전 명언(논어, 세네카 등)은 출처가 확실할 때만 쓰고 출처를 함께 적는다. 그 외에는 채널의 목소리로 쓴다.
