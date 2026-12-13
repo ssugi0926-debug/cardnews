@@ -132,7 +132,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 11.23-c</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14</span></h1>
   <p>기사 3개를 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -231,7 +231,12 @@ a{color:var(--accent)}
       </div>
       <div class="grid2">
         <div><label class="lbl" for="shade">아래쪽 어둡게</label><input type="range" id="shade" min="0" max="0.9" step="0.05"></div>
-        <div></div>
+        <div><label class="lbl" for="imgAlpha">배경 그림 진하기 <span id="imgAlphaVal"></span></label><input type="range" id="imgAlpha" min="0.1" max="1" step="0.05"></div>
+      </div>
+      <div class="grid2">
+        <div><label class="lbl" for="imgBase">그림이 옅어질 때 비치는 바탕색</label>
+          <select id="imgBase"><option value="black">검정</option><option value="theme">카드 색 (팔레트)</option><option value="white">흰색</option></select></div>
+        <div class="status" style="align-self:end">사진·그림 배경일 때 적용돼요. 100%면 원본 그대로예요.</div>
       </div>
       <div class="grid2">
         <div><label class="lbl" for="lineH">제목 줄 간격 <span id="lineHVal"></span></label><input type="range" id="lineH" min="0.9" max="1.8" step="0.02"></div>
@@ -385,13 +390,13 @@ const TONES = {
   advice:'말투: 인생 조언형. 40~70대에게 인생 선배가 조용히 건네는 말처럼 따뜻하지만 단단한 존댓말. 훈계·명령조("~해야 한다") 대신 권유와 공감("~해보면 어떨까요", "~더라고요"). 구체적인 장면 하나를 넣고 문장은 짧게. 제목은 여운이 남는 한 문장.'
 };
 function styleRules(){ const t = TONES[settings.tone] || TONES.news; const x = (settings.extraRules || '').trim(); return t + (x ? '\n추가 요청(반드시 지킨다): ' + x : ''); }
-const style = Object.assign({subSize:40, lineH:1.24, letterSp:0, fx:'soft', fxStr:55, font:'bh', subFont:'base', customFamily:'', size:104, shade:0.55, align:'left', color:'#FFFFFF', hi:'#FFD43B'}, store.get('style', {}));
+const style = Object.assign({subSize:40, lineH:1.24, letterSp:0, fx:'soft', fxStr:55, font:'bh', subFont:'base', customFamily:'', size:104, shade:0.55, imgAlpha:1, imgBase:'black', align:'left', color:'#FFFFFF', hi:'#FFD43B'}, store.get('style', {}));
 
 function blankCard(){
   return {photoHiKey:'', mode:'news', url:'', article:'', titles:[], title:'', sub:'', tag:'', keyword:'', aiPalette:{bg1:'#14213D',bg2:'#2E4A7D',accent:'#7FB3FF'},
     theme:'ai', seed:Math.floor(Math.random()*1e9), bgMode:'auto', photoData:'', imagePrompt:'',
     subSize:style.subSize || 40, lineH:style.lineH || 1.24, letterSp:style.letterSp || 0, fx:style.fx || 'soft', fxStr:style.fxStr == null ? 55 : style.fxStr,
-    font:style.font, subFont:style.subFont || 'base', customFamily:style.customFamily, size:style.size, shade:style.shade, align:style.align, color:style.color, hi:style.hi,
+    font:style.font, subFont:style.subFont || 'base', customFamily:style.customFamily, size:style.size, shade:style.shade, imgAlpha:style.imgAlpha == null ? 1 : style.imgAlpha, imgBase:style.imgBase || 'black', align:style.align, color:style.color, hi:style.hi,
     bx:0.07, by:0.55, handle:settings.handle, source:'', captions:{explain:'',empathy:'',poll:''}, capType:'empathy', hashtags:'', status:'empty', msg:''};
 }
 let cards = store.get('cards', null);
@@ -451,13 +456,17 @@ function buildBg(i){
   const c = cards[i], r = runtime[i];
   const p = c.theme === 'ai' ? c.aiPalette : THEMES[c.theme];
   const usePhoto = c.bgMode === 'photo' && r.photo;
-  const key = JSON.stringify([usePhoto ? 'p'+c.photoData.length : 'a', c.seed, p, c.keyword, c.font, c.customFamily]);
+  const IA = c.imgAlpha == null ? 1 : c.imgAlpha, IB = c.imgBase || 'black';
+  const key = JSON.stringify([usePhoto ? 'p'+c.photoData.length : 'a', c.seed, p, c.keyword, c.font, c.customFamily, usePhoto ? IA : 1, usePhoto ? IB : '']);
   if (r.bg && key === r.bgKey) return r.bg;
   const BS = 2;
   const cv = r.bg || document.createElement('canvas'); cv.width = W * BS; cv.height = H * BS; r.bg = cv; r.bgKey = key;
   const g = cv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,cv.width,cv.height);
   g.imageSmoothingQuality = 'high';
-  if (usePhoto){ g.drawImage(r.photo, 0, 0, cv.width, cv.height); return cv; }
+  if (usePhoto){
+    if (IA < 1){ g.fillStyle = IB === 'white' ? '#FFFFFF' : IB === 'theme' ? ((p && p.bg1) || '#111318') : '#000000'; g.fillRect(0, 0, cv.width, cv.height); g.globalAlpha = IA; }
+    g.drawImage(r.photo, 0, 0, cv.width, cv.height); g.globalAlpha = 1; return cv;
+  }
   g.setTransform(BS,0,0,BS,0,0);
   const rnd = rng(c.seed);
   const pts = [[0,0,W,H],[W,0,0,H],[0,H,W,0],[W,H,0,0]][Math.floor(rnd()*4)];
@@ -676,6 +685,7 @@ function syncAll(){
   $('#lineH').value = c.lineH || 1.24; $('#lineHVal').textContent = (c.lineH || 1.24).toFixed(2) + '배';
   $('#letterSp').value = c.letterSp || 0; $('#letterSpVal').textContent = (c.letterSp || 0) + 'px';
   $('#cardFx').value = c.fx || 'soft'; $('#cardFxStr').value = c.fxStr == null ? 55 : c.fxStr; $('#cardFxStrVal').textContent = (c.fxStr == null ? 55 : c.fxStr) + '%'; $('#cardFxStr').disabled = c.fx === 'none';
+  const ia = c.imgAlpha == null ? 1 : c.imgAlpha; $('#imgAlpha').value = ia; $('#imgAlphaVal').textContent = Math.round(ia * 100) + '%'; $('#imgBase').value = c.imgBase || 'black';
   $('#shade').value = c.shade; $('#color').value = c.color; $('#hi').value = c.hi; $('#theme').value = c.theme;
   $('#handle').value = c.handle; $('#source').value = c.source; $('#hashtags').value = c.hashtags; $('#imgPrompt').value = c.imagePrompt;
   syncSeg('alignSeg', c.align); syncSeg('bgSeg', c.bgMode);
@@ -685,7 +695,7 @@ function syncAll(){
   renderChips(); syncCaption(); syncVeil(); syncStatus(); renderTabs(); ensureFonts(); requestRender();
 }
 function rememberStyle(){
-  const c = C(); Object.assign(style, {subSize:c.subSize || 40, lineH:c.lineH, letterSp:c.letterSp, fx:c.fx, fxStr:c.fxStr, font:c.font, subFont:c.subFont || 'base', customFamily:c.customFamily, size:c.size, shade:c.shade, align:c.align, color:c.color, hi:c.hi}); store.set('style', style);
+  const c = C(); Object.assign(style, {subSize:c.subSize || 40, lineH:c.lineH, letterSp:c.letterSp, fx:c.fx, fxStr:c.fxStr, font:c.font, subFont:c.subFont || 'base', customFamily:c.customFamily, size:c.size, shade:c.shade, imgAlpha:c.imgAlpha == null ? 1 : c.imgAlpha, imgBase:c.imgBase || 'black', align:c.align, color:c.color, hi:c.hi}); store.set('style', style);
 }
 const bind = (id, key, num, isStyle) => $('#'+id).addEventListener('input', e => {
   const c = C(); c[key] = num ? Number(e.target.value) : e.target.value;
@@ -698,7 +708,9 @@ const bind = (id, key, num, isStyle) => $('#'+id).addEventListener('input', e =>
 bind('url','url'); bind('article','article'); bind('title','title'); bind('sub','sub'); bind('tag','tag'); bind('handle','handle'); bind('source','source');
 bind('size','size',true,true); bind('subSize','subSize',true,true); bind('lineH','lineH',true,true); bind('letterSp','letterSp',true,true); bind('cardFxStr','fxStr',true,true);
 ['lineH','letterSp','cardFxStr'].forEach(id => $('#'+id).addEventListener('input', () => { const c = C(); $('#lineHVal').textContent = (c.lineH || 1.24).toFixed(2) + '배'; $('#letterSpVal').textContent = (c.letterSp || 0) + 'px'; $('#cardFxStrVal').textContent = c.fxStr + '%'; if (!playing) showStill(); }));
-$('#cardFx').addEventListener('change', e => { const c = C(); c.fx = e.target.value; $('#cardFxStr').disabled = c.fx === 'none'; rememberStyle(); persist(); requestRender(); }); bind('shade','shade',true,true); bind('color','color',false,true); bind('hi','hi',false,true); bind('imgPrompt','imagePrompt');
+$('#cardFx').addEventListener('change', e => { const c = C(); c.fx = e.target.value; $('#cardFxStr').disabled = c.fx === 'none'; rememberStyle(); persist(); requestRender(); }); bind('shade','shade',true,true); bind('imgAlpha','imgAlpha',true,true);
+$('#imgAlpha').addEventListener('input', () => { $('#imgAlphaVal').textContent = Math.round(C().imgAlpha * 100) + '%'; });
+$('#imgBase').addEventListener('change', e => { const c = C(); c.imgBase = e.target.value; rememberStyle(); persist(); requestRender(); }); bind('color','color',false,true); bind('hi','hi',false,true); bind('imgPrompt','imagePrompt');
 $('#url').addEventListener('change', renderTabs); $('#article').addEventListener('change', renderTabs);
 $('#subFont').addEventListener('change', e => { const c = C(); c.subFont = e.target.value; if (c.subFont === 'custom' && !c.customFamily) c.customFamily = style.customFamily; rememberStyle(); persist(); syncAll(); });
 $('#font').addEventListener('change', e => { const c = C(); c.font = e.target.value; if (c.font === 'custom' && !c.customFamily) c.customFamily = style.customFamily; rememberStyle(); persist(); syncAll(); });
