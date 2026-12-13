@@ -134,7 +134,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-d</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-e</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -167,7 +167,9 @@ a{color:var(--accent)}
           <option value="advice">인생 조언형 (인생 선배가 건네는 말)</option>
           <option value="morning">아침 명상형 (조용하고 다정한 아침 인사)</option>
         </select></div>
-      <div class="span2"><label class="lbl" for="extraRules">추가로 원하는 점 (자유롭게)</label>
+      <div><label class="lbl" for="subLen">보조 문구 길이</label>
+        <select id="subLen"><option value="long">길게: 2~3문장, 캡션 대신 (여러 장 묶어 올릴 때)</option><option value="short">짧게: 한 줄 (35자 이내)</option></select></div>
+      <div><label class="lbl" for="extraRules">추가로 원하는 점 (자유롭게)</label>
         <textarea id="extraRules" rows="2" placeholder="예: 60~70대가 읽기 쉽게. 어려운 한자어 대신 쉬운 말. 마지막에 '골방인생학개론 구독하고 더 알아보세요' 한 줄."></textarea></div>
     </div>
     <div class="el-box">
@@ -299,6 +301,7 @@ a{color:var(--accent)}
       <textarea id="caption" rows="10"></textarea>
       <div><label class="lbl" for="hashtags">해시태그</label><textarea id="hashtags" rows="2"></textarea></div>
       <div class="row"><button id="copyCap">본문 + 해시태그 복사</button><span class="status" id="copyStatus"></span></div>
+      <div class="row"><button id="bundleCap" type="button">여러 장 묶음 본문 복사</button><span class="status" id="bundleStatus">완성 카드를 한 게시물로 올릴 때 쓰는 본문이에요</span></div>
       <div class="precheck">
         <div class="row"><button id="preCheck" type="button">올리기 전 점검</button><span class="status" id="preStatus">사실 · 단정 · 민감한 단어 · 기사 문장 베끼기를 확인해요</span></div>
         <div id="preOut"></div>
@@ -407,7 +410,7 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem('cns_'+k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem('cns_'+k, JSON.stringify(v)); return true; }catch(e){ return false; } }
 };
-const settings = Object.assign({apiKey:'', imgModel:'gemini-3.1-flash-image', textModel:'gemini-3.8-flash', elKey:'', elVoice:'', elVoiceName:'', elModel:'eleven_multilingual_v2', elSpeed:1, handle:'', autoImg:true, tone:'news', extraRules:'', imgRes:'2K'}, store.get('settings', {}));
+const settings = Object.assign({apiKey:'', imgModel:'gemini-3.1-flash-image', textModel:'gemini-3.8-flash', elKey:'', elVoice:'', elVoiceName:'', elModel:'eleven_multilingual_v2', elSpeed:1, handle:'', autoImg:true, tone:'news', subLen:'long', extraRules:'', imgRes:'2K'}, store.get('settings', {}));
 const TONES = {
   news:'말투: 이슈·뉴스형. 제목은 짧고 강하게, 본문은 핵심 위주로 간결하게.',
   senior:'말투: 시니어 채널형. 50~70대 독자에게 말하듯 따뜻한 존댓말(~요, ~습니다). 어려운 한자어·영어·줄임말 대신 쉬운 우리말. 한 문장은 짧게. 독자의 생활에 실제로 도움이 되는 점을 먼저 말한다. 겁주거나 불안을 부추기는 표현은 피한다. 제목도 존댓말이나 질문형("~아시나요?", "~꼭 확인하세요")을 섞는다.',
@@ -910,15 +913,34 @@ $('#preCheck').onclick = async () => {
   }catch(e){ st.className = 'status err'; st.textContent = e.message || 'AI 점검에 실패했어요. 다시 눌러 주세요.'; }
   finally{ btn.disabled = false; }
 };
+function bundleCaption(){
+  const ids = (typeof allOrder === 'function' ? allOrder() : cards.map((c, i) => i)).filter(i => cards[i].status === 'done' && !cards[i].rSkip);
+  if (!ids.length) return '';
+  const nums = ['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣'];
+  const lines = [`오늘 꼭 알아야 할 소식 ${ids.length}가지를 한 번에 정리했어요 📰`, '넘겨 보면서 확인해 보세요 👉', ''];
+  ids.forEach((i, k) => {
+    const c = cards[i], sub = (c.rSub != null ? c.rSub : c.sub || '').trim();
+    lines.push(`${nums[k] || (k + 1) + '.'} ${c.tag ? '[' + c.tag + '] ' : ''}${plainT(c.title)}`);
+    if (sub) lines.push('→ ' + sub);
+    lines.push('');
+  });
+  const srcs = [...new Set(ids.map(i => (cards[i].source || '').replace(/^출처:\s*/, '').trim()).filter(x => x && x !== '기사 원문'))];
+  if (srcs.length) lines.push('출처: ' + srcs.join(', '));
+  lines.push('', '도움이 됐다면 저장하고, 필요한 분께 공유해 주세요 🙏');
+  const tags = []; ids.forEach(i => (cards[i].hashtags || '').split(/\s+/).forEach(t => { if (/^#\S/.test(t) && !tags.includes(t)) tags.push(t); }));
+  if (tags.length) lines.push('', tags.slice(0, 15).join(' '));
+  return lines.join('\n');
+}
+$('#bundleCap').onclick = () => { const t = bundleCaption(), st = $('#bundleStatus'); if (!t){ st.className = 'status err'; st.textContent = '완성된 카드가 아직 없어요.'; return; } copyText(t, st, null); };
 $('#copyCap').onclick =() => copyText(($('#caption').value.trim() + '\n\n' + $('#hashtags').value.trim()).trim(), $('#copyStatus'), $('#caption'));
 
 // ---------- settings ----------
-function fillSettings(){ fillElSettings(); $('#apiKey').value = settings.apiKey; $('#imgModel').value = settings.imgModel; $('#textModel').value = settings.textModel; $('#defHandle').value = settings.handle; $('#tone').value = settings.tone; $('#imgRes').value = settings.imgRes || '2K'; $('#extraRules').value = settings.extraRules; }
+function fillSettings(){ fillElSettings(); $('#apiKey').value = settings.apiKey; $('#imgModel').value = settings.imgModel; $('#textModel').value = settings.textModel; $('#defHandle').value = settings.handle; $('#tone').value = settings.tone; $('#subLen').value = settings.subLen || 'long'; $('#imgRes').value = settings.imgRes || '2K'; $('#extraRules').value = settings.extraRules; }
 $('#toggleSettings').onclick = () => { $('#settings').hidden = !$('#settings').hidden; fillSettings(); };
 $('#showKey').onclick = () => { const k = $('#apiKey'); k.type = k.type === 'password' ? 'text' : 'password'; $('#showKey').textContent = k.type === 'password' ? '보기' : '숨기기'; };
 function readSettings(){
   settings.elKey = $('#elKey').value.replace(/[\s​-‍﻿"'`]/g, ''); settings.elVoice = $('#elVoice').value; settings.elVoiceName = ($('#elVoice').selectedOptions[0] || {}).textContent || ''; settings.elModel = $('#elModel').value; settings.elSpeed = Number($('#elSpeed').value) || 1;
-  settings.apiKey = $('#apiKey').value.replace(/[\s​-‍﻿"'`]/g, ''); settings.imgModel = $('#imgModel').value; settings.tone = $('#tone').value; settings.imgRes = $('#imgRes').value; settings.extraRules = $('#extraRules').value.trim(); settings.textModel =$('#textModel').value.trim() || 'gemini-3.8-flash';
+  settings.apiKey = $('#apiKey').value.replace(/[\s​-‍﻿"'`]/g, ''); settings.imgModel = $('#imgModel').value; settings.tone = $('#tone').value; settings.subLen = $('#subLen').value; settings.imgRes = $('#imgRes').value; settings.extraRules = $('#extraRules').value.trim(); settings.textModel =$('#textModel').value.trim() || 'gemini-3.8-flash';
   const h = $('#defHandle').value.trim(); if (h !== settings.handle){ cards.forEach(c => { if (!c.handle || c.handle === settings.handle) c.handle = h; }); settings.handle = h; persist(); }
   store.set('settings', settings);
 }
@@ -1014,6 +1036,12 @@ const TOPIC_RULES = `규칙
 - 건강·돈에 관한 구체적인 수치나 단정은 쓰지 않는다.
 - 40대부터 70대까지 함께 공감할 수 있게 쓴다.`;
 const rulesFor = c => c && c.mode === 'topic' ? TOPIC_RULES : RULES;
+function subLenRule(topic){
+  if (settings.subLen === 'short') return topic ? 'sub: 제목 아래 보조 한 줄, 30자 이내 (대괄호 없이).' : 'sub: 제목 아래 보조 한 줄, 35자 이내 (대괄호 없이).';
+  return topic
+    ? 'sub: 제목 아래 들어가는 짧은 설명, 2~3문장, 공백 포함 60~90자 (대괄호 없이). 인스타 캡션 없이 카드만 봐도 내용이 전해지게 쓴다.'
+    : 'sub: 제목 아래 들어가는 짧은 설명, 2~3문장, 공백 포함 60~90자 (대괄호 없이). 인스타 캡션 없이 카드만 봐도 무슨 일인지 알 수 있게, 기사 속 핵심 사실(누가·무엇·얼마·왜)을 담는다.';
+}
 function topicPrompt(topic){
   const morning = settings.tone === 'morning';
   const role = morning ? '너는 40~70대 독자에게 매일 아침 짧은 명상글을 건네는 에디터야. 아래 주제로 아침 명상 카드뉴스 재료를 만든다.' : '너는 40~70대 독자를 위한 인생 조언 카드뉴스 에디터야. 아래 주제로 한 장짜리 카드뉴스 재료를 만든다.';
@@ -1035,7 +1063,7 @@ ${styleRules()}
 ${TITLE_RULES}
 - titles 는 정확히 5개.
 
-sub: 제목 아래 보조 한 줄, 30자 이내 (대괄호 없이). 첫 번째 제목에 맞춰 쓴다. 제목을 반복하거나 비슷한 말로 바꿔 쓰지 않는다. 제목이 만든 궁금증에 대한 답(구체적인 이유, 방법, 숫자, 결과)을 준다. 예) 제목 "혼자여도 불안하지 않은 그들의 비밀" → "매일의 루틴과 연락할 친구 셋, 그게 전부였어요"
+${subLenRule(true)} 첫 번째 제목에 맞춰 쓴다. 제목을 반복하거나 비슷한 말로 바꿔 쓰지 않는다. 제목이 만든 궁금증에 대한 답(구체적인 이유, 방법, 숫자, 결과)을 준다. 예) 제목 "혼자여도 불안하지 않은 그들의 비밀" → "매일의 루틴과 연락할 친구 셋, 그게 전부였어요"
 tag: 꼬리표 2~6자 (예: ${morning ? '아침명상, 오늘의 숨, 좋은아침' : '인생조언, 관계, 노후, 마음, 습관'})
 keyword: 핵심 단어 1~4자
 palette: 차분하고 따뜻한 분위기의 HEX 3색. bg1, bg2 는 흰 글씨가 잘 읽히는 어두운 색, accent 는 밝은 포인트색.
@@ -1069,7 +1097,7 @@ ${styleRules()}
 ${TITLE_RULES}
 - titles 는 정확히 5개.
 
-sub: 제목 아래 보조 한 줄, 35자 이내 (대괄호 없이). 첫 번째 제목에 맞춰, 그 제목을 뒷받침하는 기사 속 핵심 사실(누가·얼마·언제·무엇)을 한 줄로 쓴다. 제목을 반복하거나 비슷한 말로 바꿔 쓰지 않는다. 기사에 없는 내용은 쓰지 않는다. 예) 제목 "집행률 고작 6.6%" → "업무분담 지원금 251억 중 실제 쓴 돈은 16억뿐"
+${subLenRule(false)} 첫 번째 제목에 맞춰, 그 제목을 뒷받침하는 기사 속 핵심 사실(누가·얼마·언제·무엇)을 한 줄로 쓴다. 제목을 반복하거나 비슷한 말로 바꿔 쓰지 않는다. 기사에 없는 내용은 쓰지 않는다. 예) 제목 "집행률 고작 6.6%" → "업무분담 지원금 251억 중 실제 쓴 돈은 16억뿐"
 tag: 카테고리 꼬리표 2~6자 (예: 사회, 경제, 생활정보, 이슈, 국제)
 keyword: 핵심 단어 1~4자
 palette: 기사 분위기에 맞는 HEX 3색. bg1, bg2 는 흰 글씨가 잘 읽히는 어두운 색, accent 는 밝은 포인트색.
