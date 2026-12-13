@@ -134,7 +134,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-c</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-d</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -329,7 +329,7 @@ a{color:var(--accent)}
             <select id="reelFx"><option value="soft">은은한 그림자</option><option value="strong">진한 그림자</option><option value="outline">테두리</option><option value="box">반투명 바탕</option><option value="none">없음</option></select></div>
           <div><label class="lbl" for="reelFxStr">그림자 진하기 <span id="reelFxStrVal"></span></label><input type="range" id="reelFxStr" min="0" max="100" step="5"></div>
           <div><label class="lbl" for="reelScope">영상 범위</label>
-            <select id="reelScope"><option value="mood">감성형: 짧은 문장 + 감성 배경 (사진·영상)</option><option value="list">목록형: 제목 + 항목 나열 (명언·팁)</option><option value="titles">고른 제목들 이어서</option><option value="one">지금 제목 한 장면</option><option value="all">완성 카드 모두 이어서</option></select></div>
+            <select id="reelScope"><option value="all">카드뉴스 여러 장 이어서 (최대 5장, 한 편의 릴스)</option><option value="mood">감성형: 짧은 문장 + 감성 배경 (사진·영상)</option><option value="list">목록형: 제목 + 항목 나열 (명언·팁)</option><option value="titles">고른 제목들 이어서</option><option value="one">지금 제목 한 장면</option></select></div>
         </div>
         <div class="ja-box">
           <div class="grid2">
@@ -1375,7 +1375,11 @@ function drawReel(g, sc, t, D, plan){
 }
 function reelList(){
   let l;
-  if (reel.scope === 'all'){ const ids = cards.map((c, i) => i).filter(i => cards[i].status === 'done'); l = (ids.length ? ids : [active]).map(i => ({i, title:cards[i].title, sub:cards[i].sub, end:true})); }
+  if (reel.scope === 'all'){
+    let ids = allOrder().filter(i => cards[i].status === 'done' && !cards[i].rSkip);
+    if (!ids.length) ids = [active];
+    l = ids.map((i, k) => { const c = cards[i]; return {i, ref:c, allCard:true, title:c.title, disp:c.rDisp, sub:c.rSub != null ? c.rSub : c.sub, narr:c.rNarr != null ? c.rNarr : undefined, secs:c.rSecs, end:k === ids.length - 1}; });
+  }
   else if (reel.scope === 'titles' && picksOf(C()).length){ const ts = picksOf(C()); l = ts.map((x, k) => ({i:active, title:x.title, disp:x.disp, sub:x.sub, end:k === ts.length - 1, narr:narrOf(x), secs:x.secs, imgKey:x.imgKey})); }
   else if (reel.scope === 'mood'){
     const c0 = C(), M = moodOf(c0);
@@ -1584,6 +1588,7 @@ function syncPickList(){
   const el = $('#pickList'); if (!el) return;
   if (reel.scope === 'list'){ renderListEditor(el, C()); return; }
   if (reel.scope === 'mood'){ renderMoodEditor(el, C()); return; }
+  if (reel.scope === 'all'){ renderAllEditor(el); return; }
   const c = C(), ts = picksOf(c);
   if (reel.scope === 'titles' && ts.length){
     const key = active + '|' + reel.lang + '|' + ts.map(x => x.title).join('§');
@@ -1649,6 +1654,71 @@ function syncPickList(){
   el.textContent = '';
   if (reel.scope === 'titles'){ el.textContent = 'STEP 2에서 "릴스에 넣기"로 제목을 골라주세요. 지금은 현재 제목 한 장면만 나와요.'; return; }
   el.textContent = `장면 ${reelScenes.length}개 · 총 ${reelTotal()}초`;
+}
+function allOrder(){
+  let o = Array.isArray(reel.allOrder) ? reel.allOrder.filter(i => Number.isInteger(i) && i >= 0 && i < N) : [];
+  o = [...new Set(o)]; for (let i = 0; i < N; i++) if (!o.includes(i)) o.push(i);
+  reel.allOrder = o; return o;
+}
+function renderAllEditor(el){
+  const order = allOrder();
+  const key = 'all|' + reel.lang + '|' + reel.durMode + '|' + order.join(',') + '|' + order.map(i => cards[i].status + ':' + (cards[i].rSkip ? 1 : 0) + ':' + cards[i].title).join('§');
+  let head = el.querySelector('.pk-head');
+  if (key !== pickKey || !head){
+    pickKey = key; el.textContent = '';
+    head = document.createElement('div'); head.className = 'pk-head'; el.append(head);
+    const done = order.filter(i => cards[i].status === 'done');
+    if (!done.length){ const d = document.createElement('div'); d.className = 'status'; d.textContent = '아직 완성된 카드가 없어요. 위에서 카드를 만들면 여기에 순서대로 나와요.'; el.append(d); }
+    const tip = document.createElement('div'); tip.className = 'status'; tip.textContent = '완성된 카드가 순서대로 한 편의 릴스가 돼요. 장면마다 그 카드의 배경과 꼬리표가 나와요. ↑↓로 순서를 바꾸고, 빼고 싶은 카드는 체크를 끄세요.'; el.append(tip);
+    done.forEach((i, k) => {
+      const c = cards[i], on = !c.rSkip;
+      const row = document.createElement('div'); row.className = 'pk-row'; if (!on) row.style.opacity = '.55';
+      const top = document.createElement('div'); top.className = 'row'; top.style.gap = '6px';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'allOn' + i; cb.checked = on; cb.style.width = '18px'; cb.style.height = '18px';
+      cb.onchange = () => { c.rSkip = !cb.checked; persist(); pickKey = ''; prepPlans(); if (!playing) showStill(); };
+      const lab = document.createElement('label'); lab.className = 'pk-title'; lab.htmlFor = 'allOn' + i; lab.style.flex = '1';
+      lab.textContent = `카드 ${i + 1}${c.tag ? ' · ' + c.tag : ''} · ${plainT(c.title)}`;
+      const mv = (d) => { const o = allOrder(), a = o.indexOf(i); const doneO = o.filter(x => cards[x].status === 'done'); const b = doneO.indexOf(i) + d; if (b < 0 || b >= doneO.length) return; const j = o.indexOf(doneO[b]); [o[a], o[j]] = [o[j], o[a]]; reel.allOrder = o; saveReel(); pickKey = ''; prepPlans(); if (!playing) showStill(); };
+      const upB = document.createElement('button'); upB.type = 'button'; upB.className = 'small'; upB.textContent = '↑'; upB.setAttribute('aria-label', '앞으로'); upB.disabled = k === 0; upB.onclick = () => mv(-1);
+      const dnB = document.createElement('button'); dnB.type = 'button'; dnB.className = 'small'; dnB.textContent = '↓'; dnB.setAttribute('aria-label', '뒤로'); dnB.disabled = k === done.length - 1; dnB.onclick = () => mv(1);
+      const go = document.createElement('button'); go.type = 'button'; go.className = 'small'; go.textContent = '카드 열기'; go.onclick = () => { active = i; persist(); syncAll(); };
+      top.append(cb, lab, upB, dnB, go); row.append(top);
+      if (on){
+        const dh = document.createElement('div'); dh.className = 'pk-ja'; dh.textContent = '화면 제목 · 줄 바꿀 곳에 " / ", [ ] 안은 강조색';
+        const dt = document.createElement('input'); dt.type = 'text'; dt.id = 'allDisp' + i; dt.value = c.rDisp || c.title.replace(/\n/g, ' / ');
+        dt.addEventListener('input', () => { const v = dt.value; c.rDisp = v.trim() && v !== c.title.replace(/\n/g, ' / ') ? v : ''; persist(); if (!playing) showStill(); });
+        const sh = document.createElement('div'); sh.className = 'pk-ja'; sh.textContent = '보조 문구 (비우면 안 나와요)';
+        const si = document.createElement('input'); si.type = 'text'; si.id = 'allSub' + i; si.value = c.rSub != null ? c.rSub : (c.sub || '');
+        si.addEventListener('input', () => { c.rSub = si.value; persist(); if (!playing){ showStill(); refreshAllSecs(); } });
+        row.append(dh, dt, sh, si);
+        if (reel.durMode === 'narr'){
+          const nh = document.createElement('div'); nh.className = 'pk-ja'; nh.textContent = '내레이션 (목소리로 읽을 문장)';
+          const nr = document.createElement('textarea'); nr.rows = 2; nr.id = 'allNarr' + i; nr.className = 'pk-narr'; nr.value = narrOf({title:c.title, sub:c.rSub != null ? c.rSub : c.sub, narr:c.rNarr});
+          nr.addEventListener('input', () => { c.rNarr = nr.value; persist(); if (!playing){ showStill(); refreshAllSecs(); } });
+          const sw = document.createElement('div'); sw.className = 'pk-secs';
+          const sl = document.createElement('label'); sl.htmlFor = 'allSecs' + i; sl.textContent = '장면 길이(초)';
+          const sn = document.createElement('input'); sn.type = 'number'; sn.min = '2'; sn.max = '30'; sn.step = '0.5'; sn.id = 'allSecs' + i; sn.value = c.rSecs || '';
+          sn.addEventListener('input', () => { const v = parseFloat(sn.value); c.rSecs = v > 0 ? v : null; persist(); if (!playing){ showStill(); refreshAllSecs(); } });
+          const hint = document.createElement('span'); hint.className = 'pk-ja'; hint.textContent = '비우면 내레이션 길이로 자동';
+          sw.append(sl, sn, hint); row.append(nh, nr, sw);
+        }
+      }
+      el.append(row);
+    });
+    if (done.length){
+      const nRow = document.createElement('div'); nRow.className = 'row';
+      const nb = document.createElement('button'); nb.className = 'small'; nb.type = 'button'; nb.textContent = '내레이션 대본 복사';
+      const ns = document.createElement('span'); ns.className = 'status';
+      nb.onclick = () => copyNarration(ns);
+      nRow.append(nb, ns); el.append(nRow);
+    }
+  }
+  head.textContent = `장면 ${reelScenes.length}개 · 총 ${reelTotal()}초 · 카드뉴스 이어서`;
+  refreshAllSecs();
+}
+function refreshAllSecs(){
+  reelScenes.forEach(sc => { const el = document.getElementById('allSecs' + sc.i); if (el && document.activeElement !== el && !sc.secs) el.placeholder = '자동 ' + (sc.dur - (sc.end && reelScenes.length > 1 ? 2 : 0)) + '초'; });
+  const h = document.querySelector('#pickList .pk-head'); if (h && reel.scope === 'all') h.textContent = `장면 ${reelScenes.length}개 · 총 ${reelTotal()}초 · 카드뉴스 이어서`;
 }
 async function fillSubsAI(st, btn){
   const c = C(), ts = picksOf(c);
