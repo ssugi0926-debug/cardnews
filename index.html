@@ -134,8 +134,8 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-b</span></h1>
-  <p>기사 3개를 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-c</span></h1>
+  <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
 
@@ -374,7 +374,7 @@ a{color:var(--accent)}
 (function(){
 'use strict';
 const $ = s => document.querySelector(s);
-const W = 1080, H = 1350, N = 3;
+const W = 1080, H = 1350, N = 5;
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
 const FONTS = [
@@ -427,7 +427,9 @@ function blankCard(){
     bx:0.07, by:0.55, handle:settings.handle, source:'', captions:{explain:'',empathy:'',poll:''}, capType:'empathy', hashtags:'', status:'empty', msg:''};
 }
 let cards = store.get('cards', null);
-if (!Array.isArray(cards) || cards.length !== N) cards = Array.from({length:N}, blankCard);
+if (!Array.isArray(cards)) cards = [];
+while (cards.length < N) cards.push(blankCard());
+if (cards.length > N) cards = cards.slice(0, N);
 cards = cards.map(c => Object.assign(blankCard(), c, {status: c.status === 'busy' ? (c.titles && c.titles.length ? 'done' : 'empty') : c.status}));
 let active = Math.min(store.get('active', 0), N-1);
 const runtime = cards.map(() => ({photo:null, bg:null, bgKey:'', busy:false}));
