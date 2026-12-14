@@ -134,7 +134,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-f</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-g</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -358,6 +358,7 @@ a{color:var(--accent)}
               <div><label class="lbl" for="ttsVol">목소리 크기 <span id="ttsVolVal"></span></label><input type="range" id="ttsVol" min="0.3" max="1.5" step="0.05"></div>
               <div><label class="lbl" for="ttsDuck">목소리 나올 때 음악 줄이기 <span id="ttsDuckVal"></span></label><input type="range" id="ttsDuck" min="0.1" max="1" step="0.05"></div>
             </div>
+            <div><label class="lbl" for="ttsSpeed">말 속도 <span id="ttsSpeedVal"></span> · 바꾸면 '목소리 미리 만들기'를 다시 눌러주세요</label><input type="range" id="ttsSpeed" min="0.7" max="1.2" step="0.05"></div>
             <div class="row"><button class="small" id="ttsMake" type="button">목소리 미리 만들기</button><span class="status" id="ttsStatus"></span></div>
             <div class="status">장면마다 내레이션 칸의 문장을 읽어요. 장면 길이는 목소리 길이에 자동으로 맞춰져요. 같은 문장은 한 번만 만들어서 크레딧을 아껴요.</div>
           </div>
@@ -1907,6 +1908,7 @@ $('#reelDur').addEventListener('input', e => { reel.dur = Number(e.target.value)
 $('#reelMotion').addEventListener('change', e => { reel.motion = e.target.value; saveReel(); if (!playing) showStill(); });
 $('#reelScope').addEventListener('change', e => { reel.scope = e.target.value; saveReel(); syncReelUI(); if (!playing) showStill(); });
 function syncTTSUI(){
+  $('#ttsSpeed').value = settings.elSpeed || 1; $('#ttsSpeedVal').textContent = (settings.elSpeed || 1).toFixed(2) + '배';
   $('#ttsOn').checked = !!reel.tts; $('#ttsRow').hidden = !reel.tts;
   $('#ttsVol').value = reel.ttsVol == null ? 1 : reel.ttsVol; $('#ttsVolVal').textContent = Math.round((reel.ttsVol == null ? 1 : reel.ttsVol) * 100) + '%';
   $('#ttsDuck').value = reel.ttsDuck == null ? 0.35 : reel.ttsDuck; $('#ttsDuckVal').textContent = '음악 ' + Math.round((reel.ttsDuck == null ? 0.35 : reel.ttsDuck) * 100) + '%로';
@@ -1916,11 +1918,12 @@ $('#ttsOn').addEventListener('change', e => {
   saveReel(); syncReelUI(); syncTTSUI(); pickKey = ''; prepPlans(); if (!playing) showStill();
   if (reel.tts && (!settings.elKey || !settings.elVoice)){ const s = $('#ttsStatus'); s.className = 'status err'; s.textContent = '맨 위 "설정 · API 키"에서 일레븐랩스 키와 목소리를 먼저 저장해 주세요.'; }
 });
+$('#ttsSpeed').addEventListener('input', e => { settings.elSpeed = Number(e.target.value); store.set('settings', settings); syncTTSUI(); if ($('#elSpeed')){ $('#elSpeed').value = settings.elSpeed; $('#elSpeedVal').textContent = settings.elSpeed.toFixed(2) + '배'; } pickKey = ''; prepPlans(); if (!playing) showStill(); const s = $('#ttsStatus'); s.className = 'status'; s.textContent = "속도를 바꿨어요. '목소리 미리 만들기'를 눌러 새로 만드세요."; });
 $('#ttsVol').addEventListener('input', e => { reel.ttsVol = Number(e.target.value); saveReel(); syncTTSUI(); });
 $('#ttsDuck').addEventListener('input', e => { reel.ttsDuck = Number(e.target.value); saveReel(); syncTTSUI(); });
 $('#ttsMake').onclick = async () => {
   const s = $('#ttsStatus'), b = $('#ttsMake'); b.disabled = true; s.className = 'status';
-  try{ const made = await ensureTTS(s); pickKey = ''; prepPlans(); if (!playing) showStill(); s.className = 'status ok'; s.textContent = `목소리 준비 완료${made ? ` (새로 ${made}개)` : ''} · 총 ${reelTotal()}초. '미리보기 재생'으로 들어보세요.`; }
+  try{ const made = await ensureTTS(s); pickKey = ''; prepPlans(); if (!playing) showStill(); s.className = 'status ok'; s.textContent = `목소리 준비 완료${made ? ` (새로 ${made}개)` : ''} · 총 ${reelTotal()}초. '미리보기 재생'으로 들어보세요.` + (settings.elNoSpeed && settings.elNoSpeed[settings.elModel] && (settings.elSpeed || 1) !== 1 ? ' · 이 모델은 말 속도 조절을 받지 않아요. 설정에서 Flash v2.5나 Multilingual v2로 바꾸면 속도가 바뀌어요.' : ''); }
   catch(e){ s.className = 'status err'; s.textContent = e.message; }
   finally{ b.disabled = false; }
 };
@@ -2395,7 +2398,9 @@ async function synthTTS(text){
   catch(e){
     if (e.status !== 400 && e.status !== 422) throw e;
     const b2 = {text, model_id:body.model_id};   // some models reject part of voice_settings: retry with model defaults
-    return await (await send(b2)).blob();
+    const blob = await (await send(b2)).blob();
+    settings.elNoSpeed = Object.assign({}, settings.elNoSpeed, {[body.model_id]:1}); store.set('settings', settings);
+    return blob;
   }
 }
 async function getTTS(text){
