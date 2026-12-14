@@ -134,7 +134,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-g</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-h</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -182,7 +182,7 @@ a{color:var(--accent)}
           <div class="row" style="margin-top:6px"><button class="small" id="elLoad" type="button">목소리 불러오기</button><button class="small" id="elTest" type="button">들어보기</button></div></div>
         <div><label class="lbl" for="elModel">목소리 모델</label>
           <select id="elModel"><option value="eleven_v4_turbo">v4 Turbo (최신, 저렴 · 추천)</option><option value="eleven_v4">v4 (최신, 최고 품질 · 2배 가격)</option><option value="eleven_flash_v2_5">Flash v2.5 (저렴, 이전 세대)</option><option value="eleven_multilingual_v2">Multilingual v2 (2배 가격, 이전 세대)</option></select>
-          <label class="lbl" for="elSpeed" style="margin-top:8px">말 속도 <span id="elSpeedVal"></span></label><input type="range" id="elSpeed" min="0.7" max="1.2" step="0.05"></div>
+          <label class="lbl" for="elSpeed" style="margin-top:8px">말 속도 <span id="elSpeedVal"></span></label><input type="range" id="elSpeed" min="0.8" max="1.6" step="0.05"></div>
       </div>
       <span class="status" id="elStatus"></span>
     </div>
@@ -358,7 +358,7 @@ a{color:var(--accent)}
               <div><label class="lbl" for="ttsVol">목소리 크기 <span id="ttsVolVal"></span></label><input type="range" id="ttsVol" min="0.3" max="1.5" step="0.05"></div>
               <div><label class="lbl" for="ttsDuck">목소리 나올 때 음악 줄이기 <span id="ttsDuckVal"></span></label><input type="range" id="ttsDuck" min="0.1" max="1" step="0.05"></div>
             </div>
-            <div><label class="lbl" for="ttsSpeed">말 속도 <span id="ttsSpeedVal"></span> · 바꾸면 '목소리 미리 만들기'를 다시 눌러주세요</label><input type="range" id="ttsSpeed" min="0.7" max="1.2" step="0.05"></div>
+            <div><label class="lbl" for="ttsSpeed">말 속도 <span id="ttsSpeedVal"></span> · 바꾼 뒤 '목소리 미리 만들기'를 누르세요 (크레딧 안 들어요)</label><input type="range" id="ttsSpeed" min="0.8" max="1.6" step="0.05"></div>
             <div class="row"><button class="small" id="ttsMake" type="button">목소리 미리 만들기</button><span class="status" id="ttsStatus"></span></div>
             <div class="status">장면마다 내레이션 칸의 문장을 읽어요. 장면 길이는 목소리 길이에 자동으로 맞춰져요. 같은 문장은 한 번만 만들어서 크레딧을 아껴요.</div>
           </div>
@@ -1918,7 +1918,7 @@ $('#ttsOn').addEventListener('change', e => {
   saveReel(); syncReelUI(); syncTTSUI(); pickKey = ''; prepPlans(); if (!playing) showStill();
   if (reel.tts && (!settings.elKey || !settings.elVoice)){ const s = $('#ttsStatus'); s.className = 'status err'; s.textContent = '맨 위 "설정 · API 키"에서 일레븐랩스 키와 목소리를 먼저 저장해 주세요.'; }
 });
-$('#ttsSpeed').addEventListener('input', e => { settings.elSpeed = Number(e.target.value); store.set('settings', settings); syncTTSUI(); if ($('#elSpeed')){ $('#elSpeed').value = settings.elSpeed; $('#elSpeedVal').textContent = settings.elSpeed.toFixed(2) + '배'; } pickKey = ''; prepPlans(); if (!playing) showStill(); const s = $('#ttsStatus'); s.className = 'status'; s.textContent = "속도를 바꿨어요. '목소리 미리 만들기'를 눌러 새로 만드세요."; });
+$('#ttsSpeed').addEventListener('input', e => { settings.elSpeed = Number(e.target.value); store.set('settings', settings); syncTTSUI(); if ($('#elSpeed')){ $('#elSpeed').value = settings.elSpeed; $('#elSpeedVal').textContent = settings.elSpeed.toFixed(2) + '배'; } pickKey = ''; prepPlans(); if (!playing) showStill(); const s = $('#ttsStatus'); s.className = 'status'; s.textContent = "속도를 바꿨어요. '목소리 미리 만들기'를 누르면 바로 적용돼요 (크레딧은 안 들어요)."; });
 $('#ttsVol').addEventListener('input', e => { reel.ttsVol = Number(e.target.value); saveReel(); syncTTSUI(); });
 $('#ttsDuck').addEventListener('input', e => { reel.ttsDuck = Number(e.target.value); saveReel(); syncTTSUI(); });
 $('#ttsMake').onclick = async () => {
@@ -2386,12 +2386,45 @@ async function loadVoices(){
     st.className = 'status ok'; st.textContent = `목소리 ${all.length}개를 불러왔어요. 고른 뒤 '저장'을 눌러주세요.`;
   }catch(e){ st.className = 'status err'; st.textContent = e.message; }
 }
+function hashKey(s){ let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36) + '_' + s.length; }
+// raw audio from ElevenLabs is stored once per voice+model+text (speed is applied in the app, so changing speed costs no credits)
+function rawKey(text){ return 'ttsraw_' + hashKey([settings.elVoice, settings.elModel, text].join('|')); }
 function ttsKey(text){ const s = [settings.elVoice, settings.elModel, settings.elSpeed, text].join('|'); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return 'tts_' + h.toString(36) + '_' + s.length; }
 const ttsText = t => plainT(String(t || '').replace(/\s*\/\s*/g, ' ')).trim();
+function timeStretch(buf, rate){
+  const sr = buf.sampleRate, ch = buf.numberOfChannels, inLen = buf.length;
+  const N = Math.round(sr * 0.04), Hs = N >> 1, Ha = Hs * rate, tol = Math.round(sr * 0.012);
+  const win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+  const outLen = Math.ceil(inLen / rate) + N;
+  const ins = [], outs = []; for (let c = 0; c < ch; c++){ ins.push(buf.getChannelData(c)); outs.push(new Float32Array(outLen)); }
+  const norm = new Float32Array(outLen);
+  const mono = new Float32Array(inLen); for (let c = 0; c < ch; c++){ const d = ins[c]; for (let i = 0; i < inLen; i++) mono[i] += d[i] / ch; }
+  let prevEnd = 0, k = 0;
+  for (let outPos = 0; ; outPos += Hs, k++){
+    const nominal = Math.round(k * Ha);
+    if (nominal + N >= inLen) break;
+    let best = nominal;
+    if (k > 0){
+      const target = prevEnd; let bestScore = -Infinity;
+      const lo = Math.max(0, nominal - tol), hi = Math.min(inLen - N - 1, nominal + tol);
+      for (let cand = lo; cand <= hi; cand += 2){
+        let sc = 0; for (let j = 0; j < Hs; j += 4) sc += mono[cand + j] * mono[target + j];
+        if (sc > bestScore){ bestScore = sc; best = cand; }
+      }
+    }
+    for (let c = 0; c < ch; c++){ const a = ins[c], o = outs[c]; for (let i = 0; i < N; i++) o[outPos + i] += a[best + i] * win[i]; }
+    for (let i = 0; i < N; i++) norm[outPos + i] += win[i];
+    prevEnd = Math.min(inLen - N - 1, best + Hs);
+  }
+  let last = outLen; while (last > 0 && norm[last - 1] < 1e-3) last--;
+  const out = new AudioBuffer({length:Math.max(1, last), numberOfChannels:ch, sampleRate:sr});
+  for (let c = 0; c < ch; c++){ const o = outs[c], d = new Float32Array(Math.max(1, last)); for (let i = 0; i < last; i++) d[i] = o[i] / Math.max(norm[i], 0.1); out.copyToChannel(d, c); }
+  return out;
+}
 async function decodeAudio(blob){ const raw = await blob.arrayBuffer(); return await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(raw); }
 async function synthTTS(text){
   if (!settings.elVoice) throw Object.assign(new Error('설정에서 일레븐랩스 목소리를 골라 저장해 주세요.'), {status:-1});
-  const body = {text, model_id:settings.elModel || 'eleven_v4_turbo', voice_settings:{stability:0.5, similarity_boost:0.75, style:0, speed:settings.elSpeed || 1, use_speaker_boost:true}};
+  const body = {text, model_id:settings.elModel || 'eleven_v4_turbo', voice_settings:{stability:0.5, similarity_boost:0.75, style:0, use_speaker_boost:true}};
   const url = '/v1/text-to-speech/' + encodeURIComponent(settings.elVoice) + '?output_format=mp3_44100_128';
   const send = b => elFetch(url, {method:'POST', headers:{'Content-Type':'application/json', 'Accept':'audio/mpeg'}, body:JSON.stringify(b)});
   try{ return await (await send(body)).blob(); }
@@ -2406,10 +2439,13 @@ async function synthTTS(text){
 async function getTTS(text){
   const key = ttsKey(text);
   if (ttsCache.has(key)) return ttsCache.get(key);
-  let blob = await idb.get(key);
+  const rk = rawKey(text);
+  let blob = await idb.get(rk);
   let fresh = false;
-  if (!blob){ blob = await synthTTS(text); idb.put(key, blob); fresh = true; }
-  const buf = await decodeAudio(blob);
+  if (!blob){ blob = await synthTTS(text); idb.put(rk, blob); fresh = true; }
+  const raw = await decodeAudio(blob);
+  const sp = settings.elSpeed || 1;
+  const buf = Math.abs(sp - 1) < 0.01 ? raw : timeStretch(raw, sp);
   const r = {buf, dur:buf.duration, key}; ttsCache.set(key, r); return Object.assign({fresh}, r);
 }
 function ttsKnown(text){ if (!reel.tts || !text) return null; const r = ttsCache.get(ttsKey(ttsText(text))); return r ? r.dur : null; }
