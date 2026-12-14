@@ -134,7 +134,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-h</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-i</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -1923,7 +1923,7 @@ $('#ttsVol').addEventListener('input', e => { reel.ttsVol = Number(e.target.valu
 $('#ttsDuck').addEventListener('input', e => { reel.ttsDuck = Number(e.target.value); saveReel(); syncTTSUI(); });
 $('#ttsMake').onclick = async () => {
   const s = $('#ttsStatus'), b = $('#ttsMake'); b.disabled = true; s.className = 'status';
-  try{ const made = await ensureTTS(s); pickKey = ''; prepPlans(); if (!playing) showStill(); s.className = 'status ok'; s.textContent = `목소리 준비 완료${made ? ` (새로 ${made}개)` : ''} · 총 ${reelTotal()}초. '미리보기 재생'으로 들어보세요.` + (settings.elNoSpeed && settings.elNoSpeed[settings.elModel] && (settings.elSpeed || 1) !== 1 ? ' · 이 모델은 말 속도 조절을 받지 않아요. 설정에서 Flash v2.5나 Multilingual v2로 바꾸면 속도가 바뀌어요.' : ''); }
+  try{ const made = await ensureTTS(s); pickKey = ''; prepPlans(); if (!playing) showStill(); s.className = 'status ok'; s.textContent = `목소리 준비 완료${made ? ` (새로 ${made}개)` : ''} · 말 속도 ${(settings.elSpeed || 1).toFixed(2)}배 · 총 ${reelTotal()}초. '미리보기 재생'으로 들어보세요.` + (settings.elNoSpeed && settings.elNoSpeed[settings.elModel] && (settings.elSpeed || 1) !== 1 ? ' · 이 모델은 말 속도 조절을 받지 않아요. 설정에서 Flash v2.5나 Multilingual v2로 바꾸면 속도가 바뀌어요.' : ''); }
   catch(e){ s.className = 'status err'; s.textContent = e.message; }
   finally{ b.disabled = false; }
 };
