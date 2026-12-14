@@ -134,7 +134,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-e</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-f</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -181,7 +181,7 @@ a{color:var(--accent)}
           <select id="elVoice"><option value="">키를 넣고 '목소리 불러오기'를 누르세요</option></select>
           <div class="row" style="margin-top:6px"><button class="small" id="elLoad" type="button">목소리 불러오기</button><button class="small" id="elTest" type="button">들어보기</button></div></div>
         <div><label class="lbl" for="elModel">목소리 모델</label>
-          <select id="elModel"><option value="eleven_multilingual_v2">Multilingual v2 (자연스러움, 추천)</option><option value="eleven_flash_v2_5">Flash v2.5 (빠르고 크레딧 절반)</option><option value="eleven_v3">Eleven v3 (감정 표현 풍부)</option></select>
+          <select id="elModel"><option value="eleven_v4_turbo">v4 Turbo (최신, 저렴 · 추천)</option><option value="eleven_v4">v4 (최신, 최고 품질 · 2배 가격)</option><option value="eleven_flash_v2_5">Flash v2.5 (저렴, 이전 세대)</option><option value="eleven_multilingual_v2">Multilingual v2 (2배 가격, 이전 세대)</option></select>
           <label class="lbl" for="elSpeed" style="margin-top:8px">말 속도 <span id="elSpeedVal"></span></label><input type="range" id="elSpeed" min="0.7" max="1.2" step="0.05"></div>
       </div>
       <span class="status" id="elStatus"></span>
@@ -410,7 +410,7 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem('cns_'+k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem('cns_'+k, JSON.stringify(v)); return true; }catch(e){ return false; } }
 };
-const settings = Object.assign({apiKey:'', imgModel:'gemini-3.1-flash-image', textModel:'gemini-3.8-flash', elKey:'', elVoice:'', elVoiceName:'', elModel:'eleven_multilingual_v2', elSpeed:1, handle:'', autoImg:true, tone:'news', subLen:'long', extraRules:'', imgRes:'2K'}, store.get('settings', {}));
+const settings = Object.assign({apiKey:'', imgModel:'gemini-3.1-flash-image', textModel:'gemini-3.8-flash', elKey:'', elVoice:'', elVoiceName:'', elModel:'eleven_v4_turbo', elSpeed:1, handle:'', autoImg:true, tone:'news', subLen:'long', extraRules:'', imgRes:'2K'}, store.get('settings', {}));
 const TONES = {
   news:'말투: 이슈·뉴스형. 제목은 짧고 강하게, 본문은 핵심 위주로 간결하게.',
   senior:'말투: 시니어 채널형. 50~70대 독자에게 말하듯 따뜻한 존댓말(~요, ~습니다). 어려운 한자어·영어·줄임말 대신 쉬운 우리말. 한 문장은 짧게. 독자의 생활에 실제로 도움이 되는 점을 먼저 말한다. 겁주거나 불안을 부추기는 표현은 피한다. 제목도 존댓말이나 질문형("~아시나요?", "~꼭 확인하세요")을 섞는다.',
@@ -2337,8 +2337,9 @@ async function setSceneVid(ref, file){
 const EL_API = 'https://api.elevenlabs.io';
 const ttsCache = new Map();   // key -> {buf, dur}
 const TTS_LEAD = 0.3, TTS_TAIL = 0.7;
+if (!settings.elV4){ if (!settings.elModel || settings.elModel === 'eleven_multilingual_v2' || settings.elModel === 'eleven_v3') settings.elModel = 'eleven_v4_turbo'; settings.elV4 = 1; store.set('settings', settings); }
 function fillElSettings(){
-  $('#elKey').value = settings.elKey || ''; $('#elModel').value = settings.elModel || 'eleven_multilingual_v2';
+  $('#elKey').value = settings.elKey || ''; $('#elModel').value = settings.elModel || 'eleven_v4_turbo';
   $('#elSpeed').value = settings.elSpeed || 1; $('#elSpeedVal').textContent = (settings.elSpeed || 1).toFixed(2) + '배';
   const sel = $('#elVoice');
   if (settings.elVoice && ![...sel.options].some(o => o.value === settings.elVoice)){ const o = document.createElement('option'); o.value = settings.elVoice; o.textContent = settings.elVoiceName || settings.elVoice; sel.append(o); }
@@ -2387,10 +2388,15 @@ const ttsText = t => plainT(String(t || '').replace(/\s*\/\s*/g, ' ')).trim();
 async function decodeAudio(blob){ const raw = await blob.arrayBuffer(); return await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(raw); }
 async function synthTTS(text){
   if (!settings.elVoice) throw Object.assign(new Error('설정에서 일레븐랩스 목소리를 골라 저장해 주세요.'), {status:-1});
-  const body = {text, model_id:settings.elModel || 'eleven_multilingual_v2', voice_settings:{stability:0.5, similarity_boost:0.75, style:0, speed:settings.elSpeed || 1, use_speaker_boost:true}};
-  if (settings.elModel === 'eleven_v3') delete body.voice_settings.speed;
-  const res = await elFetch('/v1/text-to-speech/' + encodeURIComponent(settings.elVoice) + '?output_format=mp3_44100_128', {method:'POST', headers:{'Content-Type':'application/json', 'Accept':'audio/mpeg'}, body:JSON.stringify(body)});
-  return await res.blob();
+  const body = {text, model_id:settings.elModel || 'eleven_v4_turbo', voice_settings:{stability:0.5, similarity_boost:0.75, style:0, speed:settings.elSpeed || 1, use_speaker_boost:true}};
+  const url = '/v1/text-to-speech/' + encodeURIComponent(settings.elVoice) + '?output_format=mp3_44100_128';
+  const send = b => elFetch(url, {method:'POST', headers:{'Content-Type':'application/json', 'Accept':'audio/mpeg'}, body:JSON.stringify(b)});
+  try{ return await (await send(body)).blob(); }
+  catch(e){
+    if (e.status !== 400 && e.status !== 422) throw e;
+    const b2 = {text, model_id:body.model_id};   // some models reject part of voice_settings: retry with model defaults
+    return await (await send(b2)).blob();
+  }
 }
 async function getTTS(text){
   const key = ttsKey(text);
