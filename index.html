@@ -134,7 +134,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.14-i</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.22</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -351,6 +351,14 @@ a{color:var(--accent)}
           <div class="row"><button class="small" id="bgmPick">음악 파일 고르기</button><button class="small" id="bgmClear" hidden>빼기</button><input type="file" id="bgmFile" class="hidden-file" accept="audio/*"></div>
           <div class="bgm-name" id="bgmName">음악 없음</div></div>
         <div><label class="lbl" for="bgmVol">음악 크기 <span id="bgmVolVal"></span></label><input type="range" id="bgmVol" min="0" max="1" step="0.05"></div>
+        <div class="tts-box">
+          <label class="toggle"><input type="checkbox" id="ctaOn"> <b>마지막에 팔로우 유도 문구 넣기</b></label>
+          <div id="ctaRow" class="stack" style="margin-top:8px">
+            <div><label class="lbl" for="ctaText">문구 (한국어)</label><input type="text" id="ctaText" maxlength="40"></div>
+            <div><label class="lbl" for="ctaTextJa">문구 (일본어 릴스용)</label><input type="text" id="ctaTextJa" maxlength="40"></div>
+            <div class="status">영상 마지막 약 3초 동안 화면이 살짝 어두워지며 가운데에 문구와 <b>+ 팔로우</b> 버튼, 계정 이름이 나와요. 계정 이름은 설정의 '내 계정 표시'를 써요.</div>
+          </div>
+        </div>
         <div class="tts-box">
           <label class="toggle"><input type="checkbox" id="ttsOn"> <b>AI 목소리로 내레이션 넣기</b> (일레븐랩스)</label>
           <div id="ttsRow" class="stack" style="margin-top:8px">
@@ -1210,7 +1218,7 @@ $('#moreTitles').onclick = async () => {
 // ---------- reels ----------
 const RW = 1080, RH = 1920;
 const reelCv = $('#reelCv'), rctx = reelCv.getContext('2d');
-const reel = Object.assign({dur:6, motion:'mix', scope:'titles', vol:0.5, titleSize:88, subSize:54, anim:'type', offX:0, offY:0, gap:0, fx:'soft', fxStr:60, lang:'ko', jaFont:'njp', durMode:'narr', cps:6.5, moodFont:'gb4', moodPos:'center', moodAlign:'center', seriesPos:'tc', seriesSize:30, seriesFont:'base', seriesY:0, moodSize:76, moodSubSize:40, moodSound:true, moodSoundVol:0.8, moodGrain:true, tts:false, ttsVol:1, ttsDuck:0.35}, store.get('reel', {}));
+const reel = Object.assign({dur:6, motion:'mix', scope:'titles', vol:0.5, titleSize:88, subSize:54, anim:'type', offX:0, offY:0, gap:0, fx:'soft', fxStr:60, lang:'ko', jaFont:'njp', durMode:'narr', cps:6.5, moodFont:'gb4', moodPos:'center', moodAlign:'center', seriesPos:'tc', seriesSize:30, seriesFont:'base', seriesY:0, moodSize:76, moodSubSize:40, moodSound:true, moodSoundVol:0.8, moodGrain:true, tts:false, ttsVol:1, ttsDuck:0.35, cta:true, ctaText:'도움이 됐다면 팔로우하고 매일 받아보세요', ctaTextJa:'役に立ったらフォローして毎日チェック'}, store.get('reel', {}));
 if (reel.moodSize === 56 && !store.get('reel', {}).moodSubSize) reel.moodSize = 76;
 const plainT = t => String(t || '').replace(/[\[\]［］【】〔〕]/g, '').replace(/\s*\n\s*/g, ' ').trim();
 function narrOf(x){ if (x.narr != null) return x.narr; const end = t => /[.?!。？！]$/.test(t) ? t : t + '.'; return [plainT(x.title), plainT(x.sub)].filter(Boolean).map(end).join(' '); }
@@ -1396,7 +1404,7 @@ function drawReel(g, sc, t, D, plan){
     g.globalAlpha = a;
     g.shadowBlur = 0; g.shadowOffsetY = 0;
     g.textBaseline = 'alphabetic';
-    if (c.handle.trim()){ g.font = '700 40px "Noto Sans KR", "Malgun Gothic", sans-serif'; g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.fillText(c.handle, RW / 2, RH - 230); }
+    if (c.handle.trim() && !reel.cta){ g.font = '700 40px "Noto Sans KR", "Malgun Gothic", sans-serif'; g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.fillText(c.handle, RW / 2, RH - 230); }
     if (srcText.trim()){ g.font = isJa() ? '500 28px "Noto Sans JP", "Yu Gothic", sans-serif' : '500 28px "Noto Sans KR", "Malgun Gothic", sans-serif'; g.fillStyle = 'rgba(255,255,255,0.65)'; g.textAlign = 'center'; g.fillText(srcText, RW / 2, RH - 180); }
     g.textAlign = 'left'; g.globalAlpha = 1;
   }
@@ -1436,7 +1444,7 @@ function reelList(){
   }
   l.forEach(x => { if (x.disp && x.disp.trim() && !(isJa() && !x.jaMissing)) x.title = x.disp.replace(/\s*\/\s*/g, '\n'); });
   l.forEach(x => { if (x.sub && x.kind !== 'mood') x.sub = String(x.sub).replace(/\s+\/\s+/g, '\n'); });
-  const extra = l.length > 1 ? 2 : 0;
+  const extra = l.length > 1 ? 2 : (reel.cta ? 1.5 : 0);
   return l.map((x, n) => {
     let d = reel.dur;
     if (x.secs) d = Number(x.secs);
@@ -1451,11 +1459,46 @@ function drawTimeline(T){
   const list = reelScenes; let idx = 0, acc = 0; while (idx < list.length - 1 && T >= acc + list[idx].dur){ acc += list[idx].dur; idx++; } const D = list[idx].dur, t = T - acc;
   const scn = reelScenes[idx];
   if (scn && scn.kind === 'mood') drawMood(rctx, scn, t, D); else drawReel(rctx, scn, t, D, reelPlanCache[idx]);
+  if (reel.cta) drawCTA(rctx, T, reelTotal(), scn);
   // fade between scenes and at the very end
   const FD = scn && scn.kind === 'mood' ? 0.7 : 0.35;
   const fadeIn = idx > 0 ? clamp01(t / FD) : (scn && scn.kind === 'mood' ? clamp01(t / 0.5) : 1), fadeOut = clamp01((D - t) / FD);
   const f = Math.min(fadeIn, fadeOut);
   if (f < 1){ rctx.fillStyle = `rgba(0,0,0,${1 - f})`; rctx.fillRect(0, 0, RW, RH); }
+}
+const CTA_SECS = 3;
+const backE = x => { x = clamp01(x); const c1 = 1.70158, c3 = c1 + 1; return Math.max(0.01, 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2)); };
+function ctaHandle(scn){ const c = scn && cards[scn.i]; const h = ((c && c.handle) || settings.handle || '').trim(); return h ? (h[0] === '@' ? h : '@' + h) : ''; }
+function drawCTA(g, T, total, scn){
+  const start = total - CTA_SECS; if (T < start) return;
+  const t = T - start, a = easeOut(t / 0.5), ja = isJa();
+  const text = ((ja ? reel.ctaTextJa : reel.ctaText) || '').trim(), handle = ctaHandle(scn);
+  const acc = (scn && cards[scn.i] && cards[scn.i].hi) || '#FFD400';
+  const font = (w, px) => ja ? `${w} ${px}px "Noto Sans JP", "Yu Gothic", sans-serif` : `${w} ${px}px "Noto Sans KR", "Malgun Gothic", sans-serif`;
+  g.save();
+  // soften the scene behind
+  g.globalAlpha = 0.72 * a; g.fillStyle = '#000'; g.fillRect(0, 0, RW, RH);
+  g.globalAlpha = a;
+  const W0 = 860, X0 = (RW - W0) / 2, H0 = text ? 270 : 160, Y0 = RH * 0.36 - H0 / 2 + (1 - a) * 40;
+  g.fillStyle = 'rgba(12,12,16,0.78)'; rr(g, X0, Y0, W0, H0, 40); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 2; rr(g, X0, Y0, W0, H0, 40); g.stroke();
+  g.textBaseline = 'middle'; g.textAlign = 'center';
+  let y = Y0 + 78;
+  if (text){
+    let fs = 50; g.font = font(700, fs); while (fs > 30 && g.measureText(text).width > W0 - 80){ fs -= 2; g.font = font(700, fs); }
+    g.fillStyle = '#FFFFFF'; g.fillText(text, RW / 2, y); y += 110;
+  } else y += 5;
+  // follow button + handle
+  const bLabel = ja ? '+ フォロー' : '+ 팔로우';
+  g.font = font(900, 40); const bw = g.measureText(bLabel).width + 70, bh = 84;
+  g.font = font(700, 38); const hw = handle ? g.measureText(handle).width + 30 : 0;
+  const gx = RW / 2 - (bw + hw) / 2;
+  const pulse = t > 0.6 ? 1 + 0.045 * Math.sin((t - 0.6) * Math.PI * 2.2) : backE((t - 0.2) / 0.5);
+  g.save(); g.translate(gx + bw / 2, y); g.scale(pulse, pulse);
+  g.fillStyle = acc; rr(g, -bw / 2, -bh / 2, bw, bh, bh / 2); g.fill();
+  g.fillStyle = '#16120A'; g.font = font(900, 40); g.fillText(bLabel, 0, 2); g.restore();
+  if (handle){ g.fillStyle = '#FFFFFF'; g.font = font(700, 38); g.textAlign = 'left'; g.fillText(handle, gx + bw + 30, y + 1); }
+  g.restore();
 }
 let reelPlanCache = [], reelScenes = [];
 function prepPlans(){ reelScenes = reelList(); reelPlanCache = reelScenes.map(sc => reelPlan(sc, sc.dur)); syncPickList(); }
@@ -1907,6 +1950,13 @@ $('#reelSubSize').addEventListener('input', e => { if (reel.scope === 'mood') re
 $('#reelDur').addEventListener('input', e => { reel.dur = Number(e.target.value); saveReel(); syncReelUI(); if (!playing) showStill(); });
 $('#reelMotion').addEventListener('change', e => { reel.motion = e.target.value; saveReel(); if (!playing) showStill(); });
 $('#reelScope').addEventListener('change', e => { reel.scope = e.target.value; saveReel(); syncReelUI(); if (!playing) showStill(); });
+function syncCTAUI(){
+  $('#ctaOn').checked = !!reel.cta; $('#ctaRow').hidden = !reel.cta;
+  $('#ctaText').value = reel.ctaText || ''; $('#ctaTextJa').value = reel.ctaTextJa || '';
+}
+$('#ctaOn').addEventListener('change', e => { reel.cta = e.target.checked; saveReel(); syncCTAUI(); pickKey = ''; prepPlans(); if (!playing) showStill(); });
+$('#ctaText').addEventListener('input', e => { reel.ctaText = e.target.value; saveReel(); if (!playing) showStill(); });
+$('#ctaTextJa').addEventListener('input', e => { reel.ctaTextJa = e.target.value; saveReel(); if (!playing) showStill(); });
 function syncTTSUI(){
   $('#ttsSpeed').value = settings.elSpeed || 1; $('#ttsSpeedVal').textContent = (settings.elSpeed || 1).toFixed(2) + '배';
   $('#ttsOn').checked = !!reel.tts; $('#ttsRow').hidden = !reel.tts;
@@ -1936,7 +1986,7 @@ $('#elTest').onclick = async () => {
   catch(e){ st.className = 'status err'; st.textContent = e.message; }
   finally{ b.disabled = false; }
 };
-syncTTSUI();
+syncTTSUI(); syncCTAUI();
 $('#bgmVol').addEventListener('input', e => { reel.vol = Number(e.target.value); saveReel(); syncReelUI(); if (playing && playing.gain) playing.gain.gain.value = reel.vol; });
 $('#bgmPick').onclick = () => $('#bgmFile').click();
 $('#bgmFile').addEventListener('change', e => {
@@ -2213,7 +2263,7 @@ function drawMood(g, sc, t, D){
   }
   g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowOffsetY = 0;
   // ending: account
-  if (sc.end && c.handle.trim()){
+  if (sc.end && c.handle.trim() && !reel.cta){
     const a3 = easeOut((t - Math.max(1.6, D - 2.2)) / 0.8); g.globalAlpha = a3 * 0.85; g.textAlign = 'center';
     g.shadowBlur = 8; g.font = '500 32px "Noto Sans KR", "Noto Sans JP", sans-serif'; setLS(g, 3); g.fillText(c.handle, RW / 2, RH - 240); setLS(g, 0);
   }
