@@ -134,7 +134,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.22</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.23</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -235,14 +235,19 @@ a{color:var(--accent)}
       <div class="divider"></div>
       <div><label class="lbl" for="font">제목 글꼴</label><select id="font"></select></div>
       <div class="fontprev" id="fontPrev">오늘의 이슈, 한 장으로</div>
+      <div class="row">
+        <button class="small" id="uploadFont">제목 폰트 파일 올리기</button>
+        <button class="small" id="useLocalFont">내 컴퓨터 폰트 이름으로 쓰기</button>
+        <input type="file" id="fontFile" class="hidden-file" accept=".ttf,.otf,.woff,.woff2">
+      </div>
+      <div id="localFontRow" class="keyrow" hidden><input type="text" id="localFontName" placeholder="예: 배달의민족 도현, Pretendard"><button class="small" id="applyLocalFont">제목에 적용</button><button class="small" id="applyLocalSub">보조 문구에 적용</button></div>
       <div><label class="lbl" for="subFont">보조 문구 글꼴</label><select id="subFont"></select></div>
       <div class="fontprev" id="subFontPrev" style="font-size:18px">제목 아래 들어가는 보조 문구예요</div>
       <div class="row">
-        <button class="small" id="useLocalFont">내 컴퓨터 폰트 이름으로 쓰기</button>
-        <button class="small" id="uploadFont">폰트 파일 올리기</button>
-        <input type="file" id="fontFile" class="hidden-file" accept=".ttf,.otf,.woff,.woff2">
+        <button class="small" id="uploadSubFont">보조 문구 폰트 파일 올리기</button>
+        <input type="file" id="subFontFile" class="hidden-file" accept=".ttf,.otf,.woff,.woff2">
+        <span class="status">올린 폰트는 저장돼서 다음에 열어도 그대로 써요</span>
       </div>
-      <div id="localFontRow" class="keyrow" hidden><input type="text" id="localFontName" placeholder="예: 배달의민족 도현, Pretendard"><button class="small" id="applyLocalFont">적용</button></div>
       <div class="grid2">
         <div><label class="lbl" for="size">제목 글자 크기 <span id="sizeVal"></span></label><input type="range" id="size" min="56" max="160" step="2"></div>
         <div><label class="lbl" for="subSize">보조 문구 크기 <span id="subSizeVal"></span></label><input type="range" id="subSize" min="26" max="80" step="2"></div>
@@ -429,7 +434,7 @@ const TONES = {
   advice:'말투: 인생 조언형. 40~70대에게 인생 선배가 조용히 건네는 말처럼 따뜻하지만 단단한 존댓말. 훈계·명령조("~해야 한다") 대신 권유와 공감("~해보면 어떨까요", "~더라고요"). 구체적인 장면 하나를 넣고 문장은 짧게. 제목은 여운이 남는 한 문장.'
 };
 function styleRules(){ const t = TONES[settings.tone] || TONES.news; const x = (settings.extraRules || '').trim(); return t + (x ? '\n추가 요청(반드시 지킨다): ' + x : ''); }
-const style = Object.assign({subSize:40, lineH:1.24, letterSp:0, fx:'soft', fxStr:55, font:'bh', subFont:'base', customFamily:'', size:104, shade:0.55, imgAlpha:1, imgBase:'black', align:'left', color:'#FFFFFF', hi:'#FFD43B'}, store.get('style', {}));
+const style = Object.assign({subSize:40, lineH:1.24, letterSp:0, fx:'soft', fxStr:55, font:'bh', subFont:'base', customFamily:'', myFonts:[], size:104, shade:0.55, imgAlpha:1, imgBase:'black', align:'left', color:'#FFFFFF', hi:'#FFD43B'}, store.get('style', {}));
 
 function blankCard(){
   return {photoHiKey:'', mode:'news', url:'', article:'', titles:[], title:'', sub:'', tag:'', keyword:'', aiPalette:{bg1:'#14213D',bg2:'#2E4A7D',accent:'#7FB3FF'},
@@ -467,10 +472,11 @@ function subFamOf(c, reelMode){
   const k = c.subFont || 'base';
   if (k === 'base') return {fam:'Noto Sans KR', w: reelMode ? 700 : 500};
   if (k === 'custom' && c.customFamily) return {fam:c.customFamily, w:400};
+  if (typeof k === 'string' && k.startsWith('my:')) return {fam:k.slice(3), w:400};
   return fontMap[k] || {fam:'Noto Sans KR', w: reelMode ? 700 : 500};
 }
 function subFontSpec(c, px, reelMode){ const f = subFamOf(c, reelMode); return `${f.w} ${px}px "${f.fam}", "Noto Sans KR", "Malgun Gothic", sans-serif`; }
-function famOf(c){ if (c.font === 'custom' && c.customFamily) return {fam:c.customFamily, w:400}; return fontMap[c.font] || fontMap.bh; }
+function famOf(c){ if (c.font === 'custom' && c.customFamily) return {fam:c.customFamily, w:400}; if (typeof c.font === 'string' && c.font.startsWith('my:')) return {fam:c.font.slice(3), w:400}; return fontMap[c.font] || fontMap.bh; }
 function fontSpec(c, px){ const f = famOf(c); return `${f.w} ${px}px "${f.fam}", "Malgun Gothic", "Noto Sans KR", sans-serif`; }
 function toast(msg){ const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 3000); }
 function loadImage(src){ return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
@@ -668,13 +674,34 @@ function renderTabs(){
 }
 
 // ---------- form sync ----------
+function myFontList(){ return Array.isArray(style.myFonts) ? style.myFonts.filter(Boolean) : []; }
+function addMyFont(name){ if (!Array.isArray(style.myFonts)) style.myFonts = []; if (!style.myFonts.includes(name)) style.myFonts.push(name); store.set('style', style); }
+async function restoreMyFonts(){
+  for (const n of myFontList()){
+    try{ const blob = await idb.get('font_' + n); if (!blob) continue; const face = new FontFace(n, await blob.arrayBuffer()); await face.load(); document.fonts.add(face); }catch(e){}
+  }
+  fillFontSelect(); syncAll(); requestRender();
+}
+async function uploadFontFile(f, target){
+  const name = f.name.replace(/\.(ttf|otf|woff2?)$/i, '').trim();
+  try{
+    const buf = await f.arrayBuffer();
+    const face = new FontFace(name, buf); await face.load(); document.fonts.add(face);
+    idb.put('font_' + name, new Blob([buf])); addMyFont(name);
+    const c = C(); if (target === 'sub') c.subFont = 'my:' + name; else c.font = 'my:' + name;
+    rememberStyle(); persist(); fillFontSelect(); syncAll(); requestRender();
+    toast(`"${name}" 폰트를 ${target === 'sub' ? '보조 문구' : '제목'}에 적용했어요. 저장돼서 다음에도 쓸 수 있어요.`);
+  }catch(err){ toast('이 폰트 파일은 열 수 없어요. TTF나 OTF 파일로 다시 시도해 주세요.'); }
+}
 function fillFontSelect(){
   const fams = new Set(cards.map(c => c.customFamily).concat(style.customFamily).filter(Boolean));
   ['#font', '#subFont'].forEach(id => {
     const s = $(id); s.textContent = '';
     if (id === '#subFont'){ const o = document.createElement('option'); o.value = 'base'; o.textContent = '기본 (노토 산스, 읽기 편함)'; s.append(o); }
     FONTS.forEach(([k,label]) => { const o = document.createElement('option'); o.value = k; o.textContent = label; s.append(o); });
-    if (fams.size){ const o = document.createElement('option'); o.value = 'custom'; o.textContent = '내 폰트: ' + (C().customFamily || style.customFamily); s.append(o); }
+    const mine = myFontList();
+    if (fams.size && !mine.includes(C().customFamily || style.customFamily)){ const o = document.createElement('option'); o.value = 'custom'; o.textContent = '내 폰트: ' + (C().customFamily || style.customFamily); s.append(o); }
+    mine.forEach(n => { const o = document.createElement('option'); o.value = 'my:' + n; o.textContent = '내 폰트: ' + n; s.append(o); });
   });
 }
 function syncSeg(id, val){ document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === val))); }
@@ -781,15 +808,15 @@ $('#applyLocalFont').onclick = () => {
   toast(ok ? `"${name}" 적용했어요. 글자가 기본체로 보이면 이름이 정확한지 확인해 주세요.` : `"${name}" 적용했어요.`);
 };
 $('#uploadFont').onclick = () => $('#fontFile').click();
-$('#fontFile').addEventListener('change', async e => {
-  const f = e.target.files && e.target.files[0]; if (!f) return; e.target.value = '';
-  const name = f.name.replace(/\.(ttf|otf|woff2?)$/i, '');
-  try{
-    const face = new FontFace(name, await f.arrayBuffer()); await face.load(); document.fonts.add(face);
-    const c = C(); c.font = 'custom'; c.customFamily = name; rememberStyle(); persist(); syncAll();
-    toast(`"${name}" 폰트를 올렸어요. 프로그램을 다시 열면 한 번 더 올려야 해요.`);
-  }catch(err){ toast('이 폰트 파일은 열 수 없어요. TTF나 OTF 파일로 다시 시도해 주세요.'); }
-});
+$('#fontFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) uploadFontFile(f, 'title'); });
+$('#uploadSubFont').onclick = () => $('#subFontFile').click();
+$('#subFontFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) uploadFontFile(f, 'sub'); });
+$('#applyLocalSub').onclick = () => {
+  const name = $('#localFontName').value.trim(); if (!name) return;
+  addMyFont(name); const c = C(); c.subFont = 'my:' + name; rememberStyle(); persist(); fillFontSelect(); syncAll(); requestRender();
+  toast(`"${name}"을 보조 문구에 적용했어요.`);
+};
+setTimeout(restoreMyFonts, 0);
 
 // photo upload
 $('#upload').onclick = () => $('#fileIn').click();
@@ -1432,7 +1459,7 @@ function reelList(){
     if (L.closing && (L.closing.text || '').trim()) l.push(mk(L.closing, L.closing.text, '', {kind:'closing', tag:''}));
     l[l.length - 1].end = true;
   }
-  else l = [{i:active, title:C().title, sub:C().sub, end:true}];
+  else l = [{i:active, title:C().title, sub:C().sub, end:true, narr:(C().oneNarr && C().oneNarr.trim()) ? C().oneNarr : undefined, secs:C().oneSecs}];
   l.forEach(x => { if (x.narr == null) x.narr = narrOf({title:x.title, sub:x.sub}); });
   if (isJa()){
     l.forEach(x => {
@@ -1506,7 +1533,7 @@ const reelTotal = () => reelScenes.reduce((a, sc) => a + sc.dur, 0);
 let pickKey = '';
 function narrRowEl(ref, k, title, sub){
   const frag = document.createDocumentFragment();
-  if (reel.durMode !== 'narr') return frag;
+  const nh = document.createElement('div'); nh.className = 'pk-ja'; nh.textContent = '내레이션 · 목소리로 읽을 문장 (화면에는 안 나와요)'; frag.append(nh);
   const nr = document.createElement('textarea'); nr.rows = 2; nr.id = 'pkNarr' + k; nr.className = 'pk-narr'; nr.value = narrOf({title, sub, narr:ref.narr}); nr.setAttribute('aria-label', '장면 ' + (k + 1) + ' 내레이션');
   nr.placeholder = '이 장면에서 목소리로 읽을 문장';
   nr.addEventListener('input', () => { ref.narr = nr.value; persist(); if (!playing){ showStill(); refreshSecs(); } });
@@ -1680,7 +1707,8 @@ function syncPickList(){
         dt.addEventListener('input', () => { const v = dt.value; x.disp = v.trim() && v !== x.title.replace(/\n/g, ' / ') ? v : ''; persist(); if (!playing) showStill(); });
         const dh = document.createElement('div'); dh.className = 'pk-ja'; dh.textContent = '화면에 나오는 제목 · 줄 바꿀 곳에 " / " 넣기, [ ] 안은 강조색';
         row.append(lab, dh, dt, inp);
-        if (reel.durMode === 'narr'){
+        if (true){
+          row.append(Object.assign(document.createElement('div'), {className:'pk-ja', textContent:'내레이션 · 목소리로 읽을 문장 (화면에는 안 나와요)'}));
           const nr = document.createElement('textarea'); nr.rows = 2; nr.id = 'pkNarr' + k; nr.className = 'pk-narr'; nr.value = narrOf(x); nr.setAttribute('aria-label', '장면 ' + (k + 1) + ' 내레이션');
           nr.placeholder = '이 장면에서 목소리로 읽을 문장';
           nr.addEventListener('input', () => { x.narr = nr.value; persist(); if (!playing){ showStill(); refreshSecs(); } });
@@ -1722,10 +1750,27 @@ function syncPickList(){
     refreshSecs();
     return;
   }
-  pickKey = '';
-  el.textContent = '';
-  if (reel.scope === 'titles'){ el.textContent = 'STEP 2에서 "릴스에 넣기"로 제목을 골라주세요. 지금은 현재 제목 한 장면만 나와요.'; return; }
-  el.textContent = `장면 ${reelScenes.length}개 · 총 ${reelTotal()}초`;
+  renderOneEditor(el, c, reel.scope === 'titles');
+}
+function renderOneEditor(el, c, fromTitles){
+  const key = 'one|' + active + '|' + reel.lang + '|' + c.title + '|' + (fromTitles ? 1 : 0);
+  let head = el.querySelector('.pk-head');
+  if (key !== pickKey || !head){
+    pickKey = key; el.textContent = '';
+    if (fromTitles){ const d = document.createElement('div'); d.className = 'status'; d.textContent = 'STEP 2에서 "릴스에 넣기"로 제목을 고르면 여러 장면이 돼요. 지금은 현재 제목 한 장면만 나와요.'; el.append(d); }
+    head = document.createElement('div'); head.className = 'pk-head'; el.append(head);
+    const row = document.createElement('div'); row.className = 'pk-row';
+    const lab = document.createElement('div'); lab.className = 'pk-title'; lab.textContent = '화면: ' + plainT(c.title || '(제목 없음)');
+    const ref = {get narr(){ return c.oneNarr; }, set narr(v){ c.oneNarr = v; }, get secs(){ return c.oneSecs; }, set secs(v){ c.oneSecs = v; }};
+    row.append(lab, narrRowEl(ref, 0, c.title, c.sub));
+    el.append(row);
+    const nRow = document.createElement('div'); nRow.className = 'row';
+    const nb = document.createElement('button'); nb.className = 'small'; nb.type = 'button'; nb.textContent = '내레이션 대본 복사';
+    const ns = document.createElement('span'); ns.className = 'status'; nb.onclick = () => copyNarration(ns);
+    nRow.append(nb, ns); el.append(nRow);
+  }
+  head.textContent = `장면 ${reelScenes.length}개 · 총 ${reelTotal()}초 · 화면 글자는 그대로, 목소리만 아래 문장으로 읽어요`;
+  refreshSecs();
 }
 function allOrder(){
   let o = Array.isArray(reel.allOrder) ? reel.allOrder.filter(i => Number.isInteger(i) && i >= 0 && i < N) : [];
@@ -1763,8 +1808,8 @@ function renderAllEditor(el){
         const si = document.createElement('input'); si.type = 'text'; si.id = 'allSub' + i; si.value = c.rSub != null ? c.rSub : (c.sub || '');
         si.addEventListener('input', () => { c.rSub = si.value; persist(); if (!playing){ showStill(); refreshAllSecs(); } });
         row.append(dh, dt, sh, si);
-        if (reel.durMode === 'narr'){
-          const nh = document.createElement('div'); nh.className = 'pk-ja'; nh.textContent = '내레이션 (목소리로 읽을 문장)';
+        if (true){
+          const nh = document.createElement('div'); nh.className = 'pk-ja'; nh.textContent = '내레이션 · 목소리로 읽을 문장 (화면에는 안 나와요)';
           const nr = document.createElement('textarea'); nr.rows = 2; nr.id = 'allNarr' + i; nr.className = 'pk-narr'; nr.value = narrOf({title:c.title, sub:c.rSub != null ? c.rSub : c.sub, narr:c.rNarr});
           nr.addEventListener('input', () => { c.rNarr = nr.value; persist(); if (!playing){ showStill(); refreshAllSecs(); } });
           const sw = document.createElement('div'); sw.className = 'pk-secs';
@@ -2326,7 +2371,7 @@ function renderMoodEditor(el, c){
       const del = document.createElement('button'); del.type = 'button'; del.className = 'small'; del.textContent = '이 장면 빼기';
       del.onclick = () => { if (ln.imgKey) idb.del(ln.imgKey); if (ln.vidKey) idb.del(ln.vidKey); M.lines.splice(n, 1); if (M.lines.length) M.count = M.lines.length; M.ver = (M.ver || 0) + 1; persist(); syncPickList(); if (!playing) showStill(); };
       const L = t => { const d = document.createElement('div'); d.className = 'pk-ja'; d.textContent = t; return d; };
-      row.append(lab, L('화면 문장 (줄 바꿀 곳에 " / ")'), ti, L('작은 두 번째 줄 (화면에 작게)'), sub, L('그림용 장면 설명 (화면에 안 나와요 · "이 장면 그림 그리기"에 쓰여요)'), sd, (reel.durMode === 'narr' ? L('내레이션 (브루 목소리용)') : ''), narrRowEl(ln, n, ln.text, ln.sub), media, del); el.append(row);
+      row.append(lab, L('화면 문장 (줄 바꿀 곳에 " / ")'), ti, L('작은 두 번째 줄 (화면에 작게)'), sub, L('그림용 장면 설명 (화면에 안 나와요 · "이 장면 그림 그리기"에 쓰여요)'), sd, narrRowEl(ln, n, ln.text, ln.sub), media, del); el.append(row);
     });
     const add = document.createElement('button'); add.type = 'button'; add.className = 'small'; add.textContent = '+ 장면 직접 추가';
     add.onclick = () => { M.lines.push({text:'', sub:''}); M.count = Math.max(M.count || 2, M.lines.length); M.ver = (M.ver || 0) + 1; persist(); syncPickList(); };
