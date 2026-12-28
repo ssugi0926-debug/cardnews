@@ -134,7 +134,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.23</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.28-b</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -166,11 +166,13 @@ a{color:var(--accent)}
           <option value="expert">전문가 해설형 (차분하고 신뢰감 있게)</option>
           <option value="advice">인생 조언형 (인생 선배가 건네는 말)</option>
           <option value="morning">아침 명상형 (조용하고 다정한 아침 인사)</option>
-        </select></div>
+        </select>
+        <label class="lbl" for="titleStyle" style="margin-top:8px">제목 스타일</label>
+        <select id="titleStyle"><option value="aggro">클릭을 부르는 포털형 (MSN·네이버 메인 기사처럼)</option><option value="normal">기본 (깔끔하고 담백하게)</option></select></div>
       <div><label class="lbl" for="subLen">보조 문구 길이</label>
         <select id="subLen"><option value="long">길게: 2~3문장, 캡션 대신 (여러 장 묶어 올릴 때)</option><option value="short">짧게: 한 줄 (35자 이내)</option></select></div>
       <div><label class="lbl" for="extraRules">추가로 원하는 점 (자유롭게)</label>
-        <textarea id="extraRules" rows="2" placeholder="예: 60~70대가 읽기 쉽게. 어려운 한자어 대신 쉬운 말. 마지막에 '골방인생학개론 구독하고 더 알아보세요' 한 줄."></textarea></div>
+        <textarea id="extraRules" rows="2" placeholder="예: 60~70대가 읽기 쉽게. 어려운 한자어 대신 쉬운 말. 마지막에 '트렌슈 팔로우하고 더 알아보세요' 한 줄."></textarea></div>
     </div>
     <div class="el-box">
       <div class="lbl" style="font-size:13px;margin-bottom:6px"><b>AI 목소리 (일레븐랩스)</b> · 릴스 내레이션을 앱에서 바로 만들어요. 키 발급: <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">elevenlabs.io → API Keys</a></div>
@@ -232,6 +234,14 @@ a{color:var(--accent)}
         <div><label class="lbl" for="sub">보조 문구</label><input type="text" id="sub"></div>
         <div><label class="lbl" for="tag">꼬리표</label><input type="text" id="tag"></div>
       </div>
+      <div class="grid3">
+        <div><label class="lbl" for="badge">채널명 표시</label>
+          <select id="badge"><option value="pill">알약형 (반투명 바탕)</option><option value="logo">로고형 (동그라미 + 이름)</option><option value="line">라인형 (― 이름 ―)</option><option value="none">표시 안 함</option></select></div>
+        <div><label class="lbl" for="badgeText">채널명</label><input type="text" id="badgeText" maxlength="24" placeholder="트렌슈"></div>
+        <div><label class="lbl" for="badgePos">위치</label>
+          <select id="badgePos"><option value="text">글 바로 위</option><option value="top">카드 맨 위</option></select></div>
+      </div>
+      <div><label class="lbl" for="badgeSize">채널명 크기 <span id="badgeSizeVal"></span></label><input type="range" id="badgeSize" min="22" max="48" step="2"></div>
       <div class="divider"></div>
       <div><label class="lbl" for="font">제목 글꼴</label><select id="font"></select></div>
       <div class="fontprev" id="fontPrev">오늘의 이슈, 한 장으로</div>
@@ -424,7 +434,7 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem('cns_'+k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem('cns_'+k, JSON.stringify(v)); return true; }catch(e){ return false; } }
 };
-const settings = Object.assign({apiKey:'', imgModel:'gemini-3.1-flash-image', textModel:'gemini-3.8-flash', elKey:'', elVoice:'', elVoiceName:'', elModel:'eleven_v4_turbo', elSpeed:1, handle:'', autoImg:true, tone:'news', subLen:'long', extraRules:'', imgRes:'2K'}, store.get('settings', {}));
+const settings = Object.assign({apiKey:'', imgModel:'gemini-3.1-flash-image', textModel:'gemini-3.8-flash', elKey:'', elVoice:'', elVoiceName:'', elModel:'eleven_v4_turbo', elSpeed:1, handle:'', autoImg:true, tone:'news', titleStyle:'aggro', subLen:'long', extraRules:'', imgRes:'2K'}, store.get('settings', {}));
 const TONES = {
   news:'말투: 이슈·뉴스형. 제목은 짧고 강하게, 본문은 핵심 위주로 간결하게.',
   senior:'말투: 시니어 채널형. 50~70대 독자에게 말하듯 따뜻한 존댓말(~요, ~습니다). 어려운 한자어·영어·줄임말 대신 쉬운 우리말. 한 문장은 짧게. 독자의 생활에 실제로 도움이 되는 점을 먼저 말한다. 겁주거나 불안을 부추기는 표현은 피한다. 제목도 존댓말이나 질문형("~아시나요?", "~꼭 확인하세요")을 섞는다.',
@@ -434,16 +444,21 @@ const TONES = {
   advice:'말투: 인생 조언형. 40~70대에게 인생 선배가 조용히 건네는 말처럼 따뜻하지만 단단한 존댓말. 훈계·명령조("~해야 한다") 대신 권유와 공감("~해보면 어떨까요", "~더라고요"). 구체적인 장면 하나를 넣고 문장은 짧게. 제목은 여운이 남는 한 문장.'
 };
 function styleRules(){ const t = TONES[settings.tone] || TONES.news; const x = (settings.extraRules || '').trim(); return t + (x ? '\n추가 요청(반드시 지킨다): ' + x : ''); }
-const style = Object.assign({subSize:40, lineH:1.24, letterSp:0, fx:'soft', fxStr:55, font:'bh', subFont:'base', customFamily:'', myFonts:[], size:104, shade:0.55, imgAlpha:1, imgBase:'black', align:'left', color:'#FFFFFF', hi:'#FFD43B'}, store.get('style', {}));
+const style = Object.assign({subSize:40, lineH:1.24, letterSp:0, fx:'soft', fxStr:55, font:'bh', subFont:'base', customFamily:'', myFonts:[], badge:'pill', badgeText:'트렌슈', badgePos:'text', badgeSize:30, size:104, shade:0.55, imgAlpha:1, imgBase:'black', align:'left', color:'#FFFFFF', hi:'#FFD43B'}, store.get('style', {}));
 
 function blankCard(){
   return {photoHiKey:'', mode:'news', url:'', article:'', titles:[], title:'', sub:'', tag:'', keyword:'', aiPalette:{bg1:'#14213D',bg2:'#2E4A7D',accent:'#7FB3FF'},
     theme:'ai', seed:Math.floor(Math.random()*1e9), bgMode:'auto', photoData:'', imagePrompt:'',
     subSize:style.subSize || 40, lineH:style.lineH || 1.24, letterSp:style.letterSp || 0, fx:style.fx || 'soft', fxStr:style.fxStr == null ? 55 : style.fxStr,
+    badge:style.badge || 'pill', badgeText:style.badgeText == null ? '트렌슈' : style.badgeText, badgePos:style.badgePos || 'text', badgeSize:style.badgeSize || 30,
     font:style.font, subFont:style.subFont || 'base', customFamily:style.customFamily, size:style.size, shade:style.shade, imgAlpha:style.imgAlpha == null ? 1 : style.imgAlpha, imgBase:style.imgBase || 'black', align:style.align, color:style.color, hi:style.hi,
     bx:0.07, by:0.55, handle:settings.handle, source:'', captions:{explain:'',empathy:'',poll:''}, capType:'empathy', hashtags:'', status:'empty', msg:''};
 }
 let cards = store.get('cards', null);
+if (!style.badgeV2){ style.badge = 'pill'; style.badgeV2 = 1; store.set('style', style); if (Array.isArray(cards)) cards.forEach(c => { if (c && (c.badge === 'logo' || c.badge == null)) c.badge = 'pill'; }); }
+if (style.badgeText === '골방인생학개론'){ style.badgeText = '트렌슈'; store.set('style', style); }
+if (Array.isArray(cards)) cards.forEach(c => { if (c && c.badgeText === '골방인생학개론') c.badgeText = '트렌슈'; });
+if (!settings.handle){ settings.handle = '@transsue.kr'; store.set('settings', settings); }
 if (!Array.isArray(cards)) cards = [];
 while (cards.length < N) cards.push(blankCard());
 if (cards.length > N) cards = cards.slice(0, N);
@@ -567,6 +582,41 @@ function layout(ctx, text, maxW){
 }
 function runsOf(line){ const out = []; for (const c of line){ const l = out[out.length-1]; if (l && l.hi === c.hi) l.t += c.ch; else out.push({t:c.ch, hi:c.hi}); } return out; }
 function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function drawBadge(ctx, c, left, maxW, blockTop){
+  const kind = c.badge || 'none', name = (c.badgeText || '').trim();
+  if (kind === 'none' || !name) return;
+  const fs = c.badgeSize || 30, center = c.align === 'center';
+  ctx.save(); ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 10;
+  const font = w => `${w} ${fs}px "Noto Sans KR", "Malgun Gothic", sans-serif`;
+  let bw = 0, bh = 0;
+  ctx.font = font(700); if ('letterSpacing' in ctx) ctx.letterSpacing = Math.round(fs * 0.08) + 'px';
+  const tw = ctx.measureText(name).width;
+  if (kind === 'logo'){ bh = fs * 1.7; bw = bh + fs * 0.45 + tw; }
+  else if (kind === 'pill'){ bh = fs * 1.75; bw = tw + fs * 1.9 + fs * 0.7; }
+  else { bh = fs * 1.4; bw = tw + fs * 4.2; }
+  const atTop = c.badgePos === 'top';
+  const x = atTop ? (center ? (W - bw) / 2 : W * 0.07) : (center ? left + (maxW - bw) / 2 : left);
+  const y = atTop ? H * 0.05 : blockTop - bh - fs * 0.9;
+  const cy = y + bh / 2, acc = c.hi || '#FFD43B';
+  if (kind === 'logo'){
+    const r = bh / 2; ctx.fillStyle = acc; ctx.beginPath(); ctx.arc(x + r, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.fillStyle = '#111318'; ctx.font = `900 ${Math.round(fs * 0.95)}px "Noto Sans KR", "Malgun Gothic", sans-serif`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.textAlign = 'center'; ctx.fillText(Array.from(name)[0], x + r, cy + 1);
+    ctx.shadowBlur = 10; ctx.textAlign = 'left'; ctx.font = font(700); if ('letterSpacing' in ctx) ctx.letterSpacing = Math.round(fs * 0.08) + 'px';
+    ctx.fillStyle = '#FFFFFF'; ctx.fillText(name, x + bh + fs * 0.45, cy + 1);
+  } else if (kind === 'pill'){
+    ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(10,10,14,0.55)'; rr(ctx, x, y, bw, bh, bh / 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2; rr(ctx, x, y, bw, bh, bh / 2); ctx.stroke();
+    ctx.fillStyle = acc; ctx.beginPath(); ctx.arc(x + fs * 0.95, cy, fs * 0.28, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.fillText(name, x + fs * 1.6, cy + 1);
+  } else {
+    const lw = fs * 1.5; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = Math.max(2, fs * 0.07);
+    ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x + lw, cy); ctx.moveTo(x + bw - lw, cy); ctx.lineTo(x + bw, cy); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.fillText(name, x + bw / 2, cy + 1);
+  }
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  ctx.restore();
+}
 function drawCard(ctx, i){
   const c = cards[i];
   ctx.save(); ctx.clearRect(0,0,W,H);
@@ -576,13 +626,16 @@ function drawCard(ctx, i){
   const FX = cardFx(c), SS = c.subSize || 40, SLH = Math.round(SS * 1.35);
   const title = c.title || (c.status === 'empty' ? '기사를 넣고\n[만들기]를 눌러주세요' : '');
   ctx.textBaseline = 'top';
+  let blockTop = top;
   if (c.tag.trim()){
     ctx.font = '700 34px "Noto Sans KR", "Malgun Gothic", sans-serif';
     const tw = ctx.measureText(c.tag).width, pw = tw + 52, ph = 58;
     const tx = c.align === 'center' ? left + (maxW - pw)/2 : left, ty = top - ph - 30;
     ctx.fillStyle = c.hi; rr(ctx, tx, ty, pw, ph, 29); ctx.fill();
     ctx.fillStyle = '#111318'; ctx.fillText(c.tag, tx + 26, ty + 9);
+    blockTop = ty;
   }
+  drawBadge(ctx, c, left, maxW, blockTop);
   ctx.font = fontSpec(c, fs); setLS(ctx, c.letterSp);
   const tLines = layout(ctx, title, maxW);
   const subStr = c.sub.replace(/[\[\]［］【】〔〕]/g,'');
@@ -748,6 +801,9 @@ function syncAll(){
   fillFontSelect();
   $('#url').value = c.url; $('#article').value = c.article;
   $('#title').value = c.title; $('#sub').value = c.sub; $('#tag').value = c.tag;
+  if (c.badge == null){ c.badge = style.badge || 'pill'; c.badgeText = style.badgeText == null ? '트렌슈' : style.badgeText; c.badgePos = style.badgePos || 'text'; c.badgeSize = style.badgeSize || 30; }
+  $('#badge').value = c.badge; $('#badgeText').value = c.badgeText || ''; $('#badgePos').value = c.badgePos || 'text'; $('#badgeSize').value = c.badgeSize || 30; $('#badgeSizeVal').textContent = (c.badgeSize || 30) + 'px';
+  ['badgeText','badgePos','badgeSize'].forEach(id => { $('#' + id).disabled = c.badge === 'none'; });
   $('#font').value = c.font; $('#size').value = c.size; $('#sizeVal').textContent = c.size + 'px';
   $('#subSize').value = c.subSize || 40; $('#subSizeVal').textContent = (c.subSize || 40) + 'px';
   $('#lineH').value = c.lineH || 1.24; $('#lineHVal').textContent = (c.lineH || 1.24).toFixed(2) + '배';
@@ -763,7 +819,7 @@ function syncAll(){
   renderChips(); syncCaption(); syncVeil(); syncStatus(); renderTabs(); ensureFonts(); requestRender();
 }
 function rememberStyle(){
-  const c = C(); Object.assign(style, {subSize:c.subSize || 40, lineH:c.lineH, letterSp:c.letterSp, fx:c.fx, fxStr:c.fxStr, font:c.font, subFont:c.subFont || 'base', customFamily:c.customFamily, size:c.size, shade:c.shade, imgAlpha:c.imgAlpha == null ? 1 : c.imgAlpha, imgBase:c.imgBase || 'black', align:c.align, color:c.color, hi:c.hi}); store.set('style', style);
+  const c = C(); Object.assign(style, {badge:c.badge || 'pill', badgeText:c.badgeText == null ? '' : c.badgeText, badgePos:c.badgePos || 'text', badgeSize:c.badgeSize || 30, subSize:c.subSize || 40, lineH:c.lineH, letterSp:c.letterSp, fx:c.fx, fxStr:c.fxStr, font:c.font, subFont:c.subFont || 'base', customFamily:c.customFamily, size:c.size, shade:c.shade, imgAlpha:c.imgAlpha == null ? 1 : c.imgAlpha, imgBase:c.imgBase || 'black', align:c.align, color:c.color, hi:c.hi}); store.set('style', style);
 }
 const bind = (id, key, num, isStyle) => $('#'+id).addEventListener('input', e => {
   const c = C(); c[key] = num ? Number(e.target.value) : e.target.value;
@@ -773,6 +829,9 @@ const bind = (id, key, num, isStyle) => $('#'+id).addEventListener('input', e =>
   if (isStyle) rememberStyle();
   persist(); ensureFonts(); requestRender();
 });
+bind('badgeText','badgeText',false,true); bind('badgeSize','badgeSize',true,true);
+$('#badgeSize').addEventListener('input', () => { $('#badgeSizeVal').textContent = C().badgeSize + 'px'; });
+['badge','badgePos'].forEach(id => $('#' + id).addEventListener('change', e => { const c = C(); c[id] = e.target.value; ['badgeText','badgePos','badgeSize'].forEach(k => { $('#' + k).disabled = c.badge === 'none'; }); rememberStyle(); persist(); requestRender(); }));
 bind('url','url'); bind('article','article'); bind('title','title'); bind('sub','sub'); bind('tag','tag'); bind('handle','handle'); bind('source','source');
 bind('size','size',true,true); bind('subSize','subSize',true,true); bind('lineH','lineH',true,true); bind('letterSp','letterSp',true,true); bind('cardFxStr','fxStr',true,true);
 ['lineH','letterSp','cardFxStr'].forEach(id => $('#'+id).addEventListener('input', () => { const c = C(); $('#lineHVal').textContent = (c.lineH || 1.24).toFixed(2) + '배'; $('#letterSpVal').textContent = (c.letterSp || 0) + 'px'; $('#cardFxStrVal').textContent = c.fxStr + '%'; if (!playing) showStill(); }));
@@ -971,12 +1030,12 @@ $('#bundleCap').onclick = () => { const t = bundleCaption(), st = $('#bundleStat
 $('#copyCap').onclick =() => copyText(($('#caption').value.trim() + '\n\n' + $('#hashtags').value.trim()).trim(), $('#copyStatus'), $('#caption'));
 
 // ---------- settings ----------
-function fillSettings(){ fillElSettings(); $('#apiKey').value = settings.apiKey; $('#imgModel').value = settings.imgModel; $('#textModel').value = settings.textModel; $('#defHandle').value = settings.handle; $('#tone').value = settings.tone; $('#subLen').value = settings.subLen || 'long'; $('#imgRes').value = settings.imgRes || '2K'; $('#extraRules').value = settings.extraRules; }
+function fillSettings(){ fillElSettings(); $('#apiKey').value = settings.apiKey; $('#imgModel').value = settings.imgModel; $('#textModel').value = settings.textModel; $('#defHandle').value = settings.handle; $('#tone').value = settings.tone; $('#titleStyle').value = settings.titleStyle || 'aggro'; $('#subLen').value = settings.subLen || 'long'; $('#imgRes').value = settings.imgRes || '2K'; $('#extraRules').value = settings.extraRules; }
 $('#toggleSettings').onclick = () => { $('#settings').hidden = !$('#settings').hidden; fillSettings(); };
 $('#showKey').onclick = () => { const k = $('#apiKey'); k.type = k.type === 'password' ? 'text' : 'password'; $('#showKey').textContent = k.type === 'password' ? '보기' : '숨기기'; };
 function readSettings(){
   settings.elKey = $('#elKey').value.replace(/[\s​-‍﻿"'`]/g, ''); settings.elVoice = $('#elVoice').value; settings.elVoiceName = ($('#elVoice').selectedOptions[0] || {}).textContent || ''; settings.elModel = $('#elModel').value; settings.elSpeed = Number($('#elSpeed').value) || 1;
-  settings.apiKey = $('#apiKey').value.replace(/[\s​-‍﻿"'`]/g, ''); settings.imgModel = $('#imgModel').value; settings.tone = $('#tone').value; settings.subLen = $('#subLen').value; settings.imgRes = $('#imgRes').value; settings.extraRules = $('#extraRules').value.trim(); settings.textModel =$('#textModel').value.trim() || 'gemini-3.8-flash';
+  settings.apiKey = $('#apiKey').value.replace(/[\s​-‍﻿"'`]/g, ''); settings.imgModel = $('#imgModel').value; settings.tone = $('#tone').value; settings.titleStyle = $('#titleStyle').value; settings.subLen = $('#subLen').value; settings.imgRes = $('#imgRes').value; settings.extraRules = $('#extraRules').value.trim(); settings.textModel =$('#textModel').value.trim() || 'gemini-3.8-flash';
   const h = $('#defHandle').value.trim(); if (h !== settings.handle){ cards.forEach(c => { if (!c.handle || c.handle === settings.handle) c.handle = h; }); settings.handle = h; persist(); }
   store.set('settings', settings);
 }
@@ -1096,7 +1155,7 @@ ${TOPIC_RULES}
 ${styleRules()}
 - 이 말투를 제목·sub·본문 3종 모두에 적용한다.
 
-${TITLE_RULES}
+${titleRules()}
 - titles 는 정확히 5개.
 
 ${subLenRule(true)} 첫 번째 제목에 맞춰 쓴다. 제목을 반복하거나 비슷한 말로 바꿔 쓰지 않는다. 제목이 만든 궁금증에 대한 답(구체적인 이유, 방법, 숫자, 결과)을 준다. 예) 제목 "혼자여도 불안하지 않은 그들의 비밀" → "매일의 루틴과 연락할 친구 셋, 그게 전부였어요"
@@ -1118,10 +1177,23 @@ JSON 하나만 출력:
 ${topic}
 >>>`;
 }
-const TITLE_RULES = `제목: 이미지 위에 크게 들어가는 문구.
+const TITLE_RULES_BASE = `제목: 이미지 위에 크게 들어가는 문구.
 - 각 14~26자, 2줄. 줄을 나눌 곳에 \\n 을 넣는다.
 - 가장 중요한 단어 하나를 [대괄호]로 감싼다.
 - 서로 다른 훅을 쓴다: 결과·핵심 먼저 / 숫자 / 질문 / 반전·의외성 / 독자 입장(나에게 무슨 영향?)`;
+const TITLE_RULES_AGGRO = `제목: 이미지 위에 크게 들어가는 문구. 포털 메인(MSN·네이버) 기사 제목처럼 보는 순간 눌러보고 싶게 쓴다.
+- 각 16~30자, 2줄. 줄을 나눌 곳에 \\n 을 넣는다.
+- 가장 궁금해질 단어 하나를 [대괄호]로 감싼다.
+- 5개는 각각 다른 공식으로 쓴다:
+  1) 궁금증 공백: 답은 감추고 단서만 (예: 은퇴 후 오히려 부자 된 사람들\\n공통점은 [이것]이었다)
+  2) 반전·의외성: '알고 보니', '~인 줄 알았는데' (예: 몸에 좋다던 아침 습관\\n알고 보니 [독]이었다)
+  3) 숫자·구체성: 숫자를 맨 앞에 (예: 60대 10명 중 7명이\\n[모르고 놓치는] 돈)
+  4) 손해 회피·긴박감: '모르면 손해', '지금 확인' (예: 이번 달 안 하면\\n[30만 원] 날아갑니다)
+  5) 한마디 인용 또는 독자 지목: "…" 로 시작하거나 '혼자 사는 분이라면' 처럼 콕 집기
+- 문장 끝은 '~했다', '~이었다', '~입니다', '~하세요' 처럼 단정하고 짧게 끊는다. 물음표는 1개까지만.
+- 반드시 기사(글) 속 사실 안에서만 쓴다. 없는 숫자·사람·사건을 지어내지 않는다. 공포를 키우거나 특정인을 비난하지 않는다.
+- 낚시 금지: 카드와 본문을 보면 제목의 답이 꼭 있어야 한다.`;
+const titleRules = () => settings.titleStyle === 'normal' ? TITLE_RULES_BASE : TITLE_RULES_AGGRO;
 function mainPrompt(article, url){
   return `너는 인스타그램 카드뉴스 에디터야. 아래 기사(또는 대본·주제 글)로 한 장짜리 카드뉴스 재료를 만든다.
 
@@ -1130,7 +1202,7 @@ ${RULES}
 ${styleRules()}
 - 이 말투를 제목·sub·본문 3종 모두에 적용한다.
 
-${TITLE_RULES}
+${titleRules()}
 - titles 는 정확히 5개.
 
 ${subLenRule(false)} 첫 번째 제목에 맞춰, 그 제목을 뒷받침하는 기사 속 핵심 사실(누가·얼마·언제·무엇)을 한 줄로 쓴다. 제목을 반복하거나 비슷한 말로 바꿔 쓰지 않는다. 기사에 없는 내용은 쓰지 않는다. 예) 제목 "집행률 고작 6.6%" → "업무분담 지원금 251억 중 실제 쓴 돈은 16억뿐"
@@ -1235,7 +1307,7 @@ $('#moreTitles').onclick = async () => {
   if (!c.article.trim()){ s.textContent = '먼저 카드를 만들어 주세요.'; return; }
   $('#moreTitles').disabled = true; s.className = 'status'; s.textContent = '새 제목 쓰는 중…';
   try{
-    const d = parseJSON(await gemText(`너는 인스타그램 카드뉴스 에디터야. 아래 글로 새 제목 5개를 쓴다.\n\n${rulesFor(c)}\n\n${styleRules()}\n\n${TITLE_RULES}\n- 기존 제목과 겹치지 않게 새 각도로 쓴다.\n기존 제목: ${JSON.stringify(c.titles)}\n\nJSON 하나만 출력: {"titles":["...","...","...","...","..."]}\n\n기사 본문:\n"""\n${c.article.slice(0,15000)}\n"""`, {json:true}));
+    const d = parseJSON(await gemText(`너는 인스타그램 카드뉴스 에디터야. 아래 글로 새 제목 5개를 쓴다.\n\n${rulesFor(c)}\n\n${styleRules()}\n\n${titleRules()}\n- 기존 제목과 겹치지 않게 새 각도로 쓴다.\n기존 제목: ${JSON.stringify(c.titles)}\n\nJSON 하나만 출력: {"titles":["...","...","...","...","..."]}\n\n기사 본문:\n"""\n${c.article.slice(0,15000)}\n"""`, {json:true}));
     const t = cleanTitles(d.titles); if (!t.length) throw new Error('결과 형식이 깨졌어요. 한 번 더 눌러 주세요.');
     cards[i].titles = t; cards[i].reelTitles = picksOf(cards[i]).filter(x => t.includes(x.title)); persist(); if (i === active) renderChips(); s.textContent = '';
   }catch(e){ s.className = 'status err'; s.textContent = e.message; }
@@ -2027,7 +2099,7 @@ $('#showElKey').onclick = () => { const k = $('#elKey'); k.type = k.type === 'pa
 $('#elSpeed').addEventListener('input', e => { $('#elSpeedVal').textContent = Number(e.target.value).toFixed(2) + '배'; });
 $('#elTest').onclick = async () => {
   const st = $('#elStatus'), b = $('#elTest'); readSettings(); b.disabled = true; st.className = 'status'; st.textContent = '목소리 만드는 중…';
-  try{ const r = await getTTS('안녕하세요. 골방인생학개론입니다. 오늘도 좋은 하루 보내세요.'); const actx = new (window.AudioContext || window.webkitAudioContext)(); const src = actx.createBufferSource(); src.buffer = r.buf; src.connect(actx.destination); src.start(); src.onended = () => actx.close(); st.className = 'status ok'; st.textContent = '재생 중이에요. 마음에 들면 저장을 누르세요.'; }
+  try{ const r = await getTTS('안녕하세요. 트렌슈입니다. 오늘도 좋은 하루 보내세요.'); const actx = new (window.AudioContext || window.webkitAudioContext)(); const src = actx.createBufferSource(); src.buffer = r.buf; src.connect(actx.destination); src.start(); src.onended = () => actx.close(); st.className = 'status ok'; st.textContent = '재생 중이에요. 마음에 들면 저장을 누르세요.'; }
   catch(e){ st.className = 'status err'; st.textContent = e.message; }
   finally{ b.disabled = false; }
 };
