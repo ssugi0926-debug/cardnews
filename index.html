@@ -135,7 +135,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.30-d</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.30-e</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -383,7 +383,7 @@ a{color:var(--accent)}
           <div id="ctaRow" class="stack" style="margin-top:8px">
             <div><label class="lbl" for="ctaText">문구 (한국어)</label><input type="text" id="ctaText" maxlength="40"></div>
             <div><label class="lbl" for="ctaTextJa">문구 (일본어 릴스용)</label><input type="text" id="ctaTextJa" maxlength="40"></div>
-            <div class="status">영상 마지막 약 3초 동안 화면이 살짝 어두워지며 가운데에 문구와 <b>+ 팔로우</b> 버튼, 계정 이름이 나와요. 계정 이름은 설정의 '내 계정 표시'를 써요.</div>
+            <div class="status">영상 마지막 약 3초 동안 화면이 살짝 어두워지며 가운데에 문구와 <b>+ 팔로우</b> 버튼, 계정 이름이 나와요. 카드에서 정한 채널명을 써요 (채널명이 없으면 '계정 표시'의 @아이디).</div>
           </div>
         </div>
         <div class="tts-box">
@@ -1636,7 +1636,7 @@ function drawTimeline(T){
 }
 const CTA_SECS = 3;
 const backE = x => { x = clamp01(x); const c1 = 1.70158, c3 = c1 + 1; return Math.max(0.01, 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2)); };
-function ctaHandle(scn){ const c = scn && cards[scn.i]; const h = ((c && c.handle) || settings.handle || '').trim(); return h ? (h[0] === '@' ? h : '@' + h) : ''; }
+function ctaHandle(scn){ const c = scn && cards[scn.i]; const name = c && c.badge !== 'none' ? (c.badgeText || '').trim() : ''; if (name) return name; const h = ((c && c.handle) || settings.handle || '').trim(); return h ? (h[0] === '@' ? h : '@' + h) : ''; }
 function drawCTA(g, T, total, scn){
   const start = total - CTA_SECS; if (T < start) return;
   const t = T - start, a = easeOut(t / 0.5), ja = isJa();
