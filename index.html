@@ -135,7 +135,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.30-c</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.30-d</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -595,10 +595,11 @@ function layout(ctx, text, maxW){
 }
 function runsOf(line){ const out = []; for (const c of line){ const l = out[out.length-1]; if (l && l.hi === c.hi) l.t += c.ch; else out.push({t:c.ch, hi:c.hi}); } return out; }
 function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
-function drawBadge(ctx, c, left, maxW, blockTop){
+function drawBadge(ctx, c, left, maxW, blockTop, dim){
+  const DW = dim ? dim.W : W, DH = dim ? dim.H : H, SC = dim ? dim.scale : 1;
   const kind = c.badge || 'none', name = (c.badgeText || '').trim();
   if (kind === 'none' || !name) return;
-  const fs = c.badgeSize || 30, BA = c.badgeAlign && c.badgeAlign !== 'auto' ? c.badgeAlign : (c.align === 'center' ? 'center' : 'left'), center = BA === 'center';
+  const fs = Math.round((c.badgeSize || 30) * SC), BA = c.badgeAlign && c.badgeAlign !== 'auto' ? c.badgeAlign : (c.align === 'center' ? 'center' : 'left'), center = BA === 'center';
   const handle = (() => { const h = (c.handle || settings.handle || '').trim(); return h ? (h[0] === '@' ? h : '@' + h) : ''; })();
   ctx.save(); ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 10;
   const font = w => `${w} ${fs}px "Noto Sans KR", "Malgun Gothic", sans-serif`;
@@ -612,8 +613,8 @@ function drawBadge(ctx, c, left, maxW, blockTop){
   else if (kind === 'pill'){ bh = fs * 1.75; bw = tw + fs * 1.9 + fs * 0.7; }
   else { bh = fs * 1.4; bw = tw + fs * 4.2; }
   const atTop = c.badgePos === 'top';
-  const x = BA === 'center' ? (atTop ? (W - bw) / 2 : left + (maxW - bw) / 2) : BA === 'right' ? (atTop ? W * 0.93 - bw : left + maxW - bw) : (atTop ? W * 0.07 : left);
-  const y = atTop ? H * 0.05 : blockTop - bh - fs * 0.9;
+  const x = BA === 'center' ? (atTop ? (DW - bw) / 2 : left + (maxW - bw) / 2) : BA === 'right' ? (atTop ? DW * 0.93 - bw : left + maxW - bw) : (atTop ? DW * 0.07 : left);
+  const y = atTop ? (dim && dim.topY != null ? dim.topY : DH * 0.05) : blockTop - bh - fs * 0.9;
   const cy = y + bh / 2, acc = c.hi || '#FFD43B';
   if (kind === 'profile'){
     const r = bh / 2; ctx.fillStyle = acc; ctx.beginPath(); ctx.arc(x + r, cy, r, 0, Math.PI * 2); ctx.fill();
@@ -1493,6 +1494,13 @@ function drawReel(g, sc, t, D, plan){
     g.fillStyle = '#111318'; g.fillText(tagText, tx + 28, ty + 10);
     g.globalAlpha = 1;
   }
+  if (c.badge && c.badge !== 'none' && t >= 0.15){
+    const hasTag = tagText.trim();
+    const bTop = hasTag ? top - 64 - 34 : top;
+    g.save(); g.globalAlpha = easeOut((t - 0.15) / 0.5);
+    drawBadge(g, c, left, p.maxW, bTop, {W:RW, H:RH, scale:1.3, topY:200});
+    g.restore(); g.textBaseline = 'top';
+  }
   // optional backdrop box behind text
   if (reel.fx === 'box' && t >= p.lineStart - 0.2){
     const k = (reel.fxStr == null ? 60 : reel.fxStr) / 100;
@@ -1564,7 +1572,7 @@ function drawReel(g, sc, t, D, plan){
     g.globalAlpha = a;
     g.shadowBlur = 0; g.shadowOffsetY = 0;
     g.textBaseline = 'alphabetic';
-    if (c.handle.trim() && !reel.cta){ g.font = '700 40px "Noto Sans KR", "Malgun Gothic", sans-serif'; g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.fillText(c.handle, RW / 2, RH - 230); }
+    if (c.handle.trim() && !reel.cta && c.badge !== 'profile'){ g.font = '700 40px "Noto Sans KR", "Malgun Gothic", sans-serif'; g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.fillText(c.handle, RW / 2, RH - 230); }
     if (srcText.trim()){ g.font = isJa() ? '500 28px "Noto Sans JP", "Yu Gothic", sans-serif' : '500 28px "Noto Sans KR", "Malgun Gothic", sans-serif'; g.fillStyle = 'rgba(255,255,255,0.65)'; g.textAlign = 'center'; g.fillText(srcText, RW / 2, RH - 180); }
     g.textAlign = 'left'; g.globalAlpha = 1;
   }
