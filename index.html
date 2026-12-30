@@ -135,7 +135,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.30-e</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.30-f</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -164,6 +164,7 @@ a{color:var(--accent)}
           <option value="news">이슈·뉴스형 (짧고 강하게)</option>
           <option value="senior">시니어 채널형 (따뜻한 존댓말, 쉬운 말)</option>
           <option value="friendly">친구처럼 친근하게 (가벼운 존댓말)</option>
+          <option value="science">과학·지식형 (사실 중심, 신기한 정보)</option>
           <option value="expert">전문가 해설형 (차분하고 신뢰감 있게)</option>
           <option value="advice">인생 조언형 (인생 선배가 건네는 말)</option>
           <option value="morning">아침 명상형 (조용하고 다정한 아침 인사)</option>
@@ -453,6 +454,7 @@ const TONES = {
   friendly:'말투: 친구에게 말하듯 친근하고 가벼운 존댓말. 공감 표현을 자주 쓰고 딱딱한 표현은 피한다.',
   expert:'말투: 전문가 해설형. 차분하고 신뢰감 있게, 사실과 숫자를 정확히 짚고 의미를 쉽게 풀어준다. 과장 표현은 쓰지 않는다.',
   morning:'말투: 아침 명상형. 이른 아침 조용히 건네는 다정한 존댓말. 한 문장은 아주 짧게, 쉼표와 줄바꿈으로 호흡을 준다. 숨, 햇살, 바람, 차 한 잔처럼 감각적인 아침 장면을 쓴다. 다그치거나 가르치지 않고 "~해봐요", "~괜찮아요"처럼 부드럽게 권한다. 건강 효과를 단정하지 않는다. 제목은 오늘 하루를 여는 한 문장.',
+  science:'말투: 과학·지식형. 신기한 사실을 친구에게 알려주듯 쉽고 또렷한 존댓말(~입니다, ~예요). 전문 용어는 한 번 쉽게 풀어준다. 숫자와 근거를 정확히 쓰고, 인생 교훈·감성 이야기·자기계발 조언은 넣지 않는다.',
   advice:'말투: 인생 조언형. 40~70대에게 인생 선배가 조용히 건네는 말처럼 따뜻하지만 단단한 존댓말. 훈계·명령조("~해야 한다") 대신 권유와 공감("~해보면 어떨까요", "~더라고요"). 구체적인 장면 하나를 넣고 문장은 짧게. 제목은 여운이 남는 한 문장.'
 };
 function styleRules(){ const t = TONES[settings.tone] || TONES.news; const x = (settings.extraRules || '').trim(); return t + (x ? '\n추가 요청(반드시 지킨다): ' + x : ''); }
@@ -472,6 +474,7 @@ if (!style.badgeV2){ style.badge = 'pill'; style.badgeV2 = 1; store.set('style',
 if (style.badgeText === '골방인생학개론'){ style.badgeText = '트렌슈'; store.set('style', style); }
 if (Array.isArray(cards)) cards.forEach(c => { if (c && c.badgeText === '골방인생학개론') c.badgeText = '트렌슈'; });
 if (!settings.handle){ settings.handle = '@transsue.kr'; store.set('settings', settings); }
+if (!settings.sciMig){ if (settings.tone === 'advice') settings.tone = 'science'; settings.sciMig = 1; store.set('settings', settings); }
 if (!Array.isArray(cards)) cards = [];
 while (cards.length < N) cards.push(blankCard());
 if (cards.length > N) cards = cards.slice(0, N);
@@ -824,7 +827,7 @@ function syncMode(){
   $('#urlRow').hidden = t;
   $('#articleLbl').textContent = t ? '주제나 하고 싶은 이야기' : '기사 본문 (선택)';
   $('#article').placeholder = t ? '예: 나이 들수록 정리해야 할 인간관계와 끝까지 남겨야 할 사람\n대본 일부나 내 경험을 적어도 좋아요.' : '기사 제목과 본문을 붙여넣기';
-  $('#modeHint').textContent = t ? '기사 없이 주제만으로 카드를 만들어요. 아침 명상글은 설정에서 말투를 "아침 명상형", 인생 조언은 "인생 조언형"으로 고르세요.' : '링크만 넣어도 되고, 링크가 안 읽히면 본문을 붙여넣으세요. 본문이 있으면 본문을 우선 사용해요.';
+  $('#modeHint').textContent = t ? '기사 없이 주제만으로 카드를 만들어요. AI가 검색으로 사실을 찾아 과학·지식 카드로 써요. 인생 조언글은 설정에서 말투를 "인생 조언형", 아침 명상글은 "아침 명상형"으로 고르세요.' : '링크만 넣어도 되고, 링크가 안 읽히면 본문을 붙여넣으세요. 본문이 있으면 본문을 우선 사용해요.';
 }
 $('#modeSeg').addEventListener('click', e => { const v = e.target.dataset && e.target.dataset.v; if (!v) return; C().mode = v; persist(); syncMode(); renderTabs(); });
 function syncAll(){
@@ -1135,6 +1138,7 @@ async function gemText(prompt, opts = {}){
   const body = {contents:[{role:'user', parts:[{text:prompt}]}]};
   if (opts.json) body.generationConfig = {responseMimeType:'application/json'};
   if (opts.urlContext) body.tools = [{url_context:{}}];
+  if (opts.search) body.tools = [{google_search:{}}];
   const parts = await gemCall(settings.textModel, body);
   return parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('');
 }
@@ -1189,15 +1193,71 @@ const TOPIC_RULES = `규칙
 - 현대 작가의 책 문장을 그대로 옮기지 않는다.
 - 건강·돈에 관한 구체적인 수치나 단정은 쓰지 않는다.
 - 40대부터 70대까지 함께 공감할 수 있게 쓴다.`;
-const rulesFor = c => c && c.mode === 'topic' ? TOPIC_RULES : RULES;
+const FACT_RULES = `규칙
+- 이 카드는 과학·지식 정보 카드다. 인생 교훈, 감성 에세이, 자기계발 조언, "우리도 ~해야 합니다" 같은 삶의 이야기로 흐르지 않는다.
+- 아래 [확인된 사실]에 있는 내용만 쓴다. 없는 숫자, 연구, 기관, 사람을 지어내지 않는다. 확실하지 않은 내용은 빼거나 "~로 알려져 있어요"처럼 범위를 밝힌다.
+- 통념과 다른 점, 놀라운 숫자, 왜 그런지(원리)를 중심으로 쓴다.
+- 건강 정보는 연구 결과로만 전하고 치료·복용을 권하지 않는다.
+- 근거가 된 기관·학술지·연구를 source 에 짧게 적는다 (예: 미국 국립보건원(NIH), 네이처 2023).`;
+const factMode = () => settings.tone !== 'advice' && settings.tone !== 'morning';
+const topicRules = () => factMode() ? FACT_RULES : TOPIC_RULES;
+const rulesFor = c => c && c.mode === 'topic' ? topicRules() : RULES;
+function factFindPrompt(topic){
+  return `아래 주제에 대해 인스타그램 과학·지식 카드뉴스를 만들려고 해. 웹 검색으로 믿을 만한 출처(학술지, 대학·연구기관, 정부기관, 주요 언론의 과학 기사)를 찾아 확인된 사실만 정리해줘.
+
+- 핵심 사실 5~8개. 각 사실은 한두 문장, 숫자·연도·연구 대상이 있으면 정확히 넣는다.
+- 각 사실 끝에 (출처: 기관 또는 학술지, 연도) 를 붙인다.
+- 사람들이 흔히 잘못 아는 점이 있으면 따로 1~2개 적는다.
+- 확인되지 않은 주장, 블로그·커뮤니티 글은 쓰지 않는다. 확인이 안 되면 "확인 안 됨"이라고 적는다.
+- 한국어로 쓴다.
+
+주제: ${topic}`;
+}
 function subLenRule(topic){
   if (settings.subLen === 'short') return topic ? 'sub: 제목 아래 보조 한 줄, 30자 이내 (대괄호 없이).' : 'sub: 제목 아래 보조 한 줄, 35자 이내 (대괄호 없이).';
   return topic
     ? 'sub: 제목 아래 들어가는 짧은 설명, 2~3문장, 공백 포함 60~90자 (대괄호 없이). 인스타 캡션 없이 카드만 봐도 내용이 전해지게 쓴다.'
     : 'sub: 제목 아래 들어가는 짧은 설명, 2~3문장, 공백 포함 60~90자 (대괄호 없이). 인스타 캡션 없이 카드만 봐도 무슨 일인지 알 수 있게, 기사 속 핵심 사실(누가·무엇·얼마·왜)을 담는다.';
 }
-function topicPrompt(topic){
+function factTopicPrompt(topic, facts){
+  return `너는 인스타그램 과학·지식 카드뉴스 에디터야. 아래 주제와 [확인된 사실]로 한 장짜리 카드뉴스 재료를 만든다.
+
+${FACT_RULES}
+
+${styleRules()}
+- 이 말투를 제목·sub·본문 3종 모두에 적용한다. (인생 조언형 말투라도 여기서는 사실 전달이 먼저다)
+
+${titleRules()}
+- titles 는 정확히 5개. 가장 놀라운 사실이나 숫자로 궁금증을 만든다.
+
+${subLenRule(true)} 첫 번째 제목의 답이 되는 핵심 사실(숫자·원리)을 담는다. 제목을 반복하지 않는다.
+tag: 꼬리표 2~6자 (예: 과학, 생물, 우주, 인체, 동물, 상식)
+keyword: 핵심 단어 1~4자
+palette: 주제에 어울리는 HEX 3색. bg1, bg2 는 흰 글씨가 잘 읽히는 어두운 색, accent 는 밝은 포인트색.
+image_prompt: 배경 그림용 영어 프롬프트. 주제의 대상(동물, 자연, 실험실, 우주 등)을 사실적으로 보여주는 장면, 사진풍, 2~3문장. 글자 없음. 실존 인물 얼굴 없음.
+source: 근거 기관·학술지·연구 1~3개를 짧게 (예: 미국 국립보건원(NIH), 네이처 2023). 확인된 사실에 출처가 없으면 "".
+captions: 인스타 본문 3종, 각 300~500자, 짧은 문단과 줄바꿈, 이모지 1~3개. 세 본문 모두 사실과 숫자가 중심이다. 교훈·감성 마무리 금지.
+ - explain(설명형): 한 줄 훅(놀라운 사실) → 핵심 사실 3가지(• 기호, 숫자·원리 포함) → "왜 그럴까?" 원리 설명 한 문단 → 마지막 줄 "출처: ○○"
+ - empathy(공감형): "혹시 ~인 줄 알았나요?" 같은 통념 깨기로 시작 → 실제 사실 → 덧붙이는 신기한 사실 하나 → "알고 계셨나요? 댓글로 알려주세요" → "출처: ○○"
+ - poll(투표형): O/X 퀴즈 또는 두 보기 중 고르기(👍/👎) → 정답과 근거 → "몇 개 맞히셨나요?" → "출처: ○○"
+hashtags: 8~12개, # 포함, 한국어 위주. 과학·지식 관련 태그.
+
+JSON 하나만 출력:
+{"titles":["..."],"sub":"...","tag":"...","keyword":"...","palette":{"bg1":"#0E2233","bg2":"#06121C","accent":"#7CFFB2"},"image_prompt":"...","source":"","captions":{"explain":"...","empathy":"...","poll":"..."},"hashtags":["#..."]}
+
+주제:
+<<<
+${topic}
+>>>
+
+[확인된 사실]
+<<<
+${facts || '(검색 결과 없음: 널리 확인된 교과서 수준의 사실만 쓰고, 숫자는 확실할 때만 쓴다)'}
+>>>`;
+}
+function topicPrompt(topic, facts){
   const morning = settings.tone === 'morning';
+  if (factMode()) return factTopicPrompt(topic, facts);
   const role = morning ? '너는 40~70대 독자에게 매일 아침 짧은 명상글을 건네는 에디터야. 아래 주제로 아침 명상 카드뉴스 재료를 만든다.' : '너는 40~70대 독자를 위한 인생 조언 카드뉴스 에디터야. 아래 주제로 한 장짜리 카드뉴스 재료를 만든다.';
   const capGuide = morning
     ? ` - explain(설명형): 오늘 아침 해볼 작은 것 3가지(• 기호, 예: 세 번 깊게 숨쉬기) → 따뜻한 마무리 한 줄
@@ -1309,7 +1369,15 @@ async function generate(i){
       article = t.trim(); c.article = article; if (i === active) $('#article').value = article;
     }
     setBusy(i, true, '제목 · 본문 쓰는 중…');
-    const d = parseJSON(await gemText(topicMode ? topicPrompt(article.slice(0, 15000)) : mainPrompt(article.slice(0, 15000), c.url.trim()), {json:true}));
+    let facts = '';
+    if (topicMode && factMode()){
+      setBusy(i, true, '과학 자료 검색하는 중…');
+      try{ facts = (await gemText(factFindPrompt(article.slice(0, 2000)), {search:true})).trim(); }
+      catch(e){ try{ facts = (await gemText(factFindPrompt(article.slice(0, 2000)))).trim(); }catch(e2){} }
+      c.facts = facts;
+      setBusy(i, true, '제목 · 본문 쓰는 중…');
+    }
+    const d = parseJSON(await gemText(topicMode ? topicPrompt(article.slice(0, 15000), facts) : mainPrompt(article.slice(0, 15000), c.url.trim()), {json:true}));
     const titles = cleanTitles(d.titles); if (!titles.length) throw new Error('결과 형식이 깨졌어요. 한 번 더 눌러 주세요.');
     c.titles = titles; c.title = titles[0]; c.reelTitles = []; c.list = null;
     if (typeof d.sub === 'string') c.sub = d.sub.replace(/[\[\]［］【】〔〕]/g, '');
