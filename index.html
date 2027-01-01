@@ -135,7 +135,7 @@ a{color:var(--accent)}
 <body>
 <div class="wrap">
 <header class="top">
-  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 12.30-f</span></h1>
+  <h1>카드뉴스 스튜디오 <span style="font-size:14px;color:var(--muted);font-family:var(--f-ui)">버전 1.1</span></h1>
   <p>기사 5개까지 넣으면 제미나이가 제목 · 배경 그림 · 인스타 본문까지 만들어요.</p>
   <button id="toggleSettings">설정 · API 키</button>
 </header>
@@ -378,7 +378,11 @@ a{color:var(--accent)}
           <div class="row"><button class="small" id="bgmPick">음악 파일 고르기</button><button class="small" id="bgmClear" hidden>빼기</button><input type="file" id="bgmFile" class="hidden-file" accept="audio/*"></div>
           <div class="bgm-name" id="bgmName">음악 없음</div></div>
         <div><label class="lbl" for="bgmVol">음악 크기 <span id="bgmVolVal"></span></label><input type="range" id="bgmVol" min="0" max="1" step="0.05"></div>
-        <label class="toggle"><input type="checkbox" id="vidSoundAll"> 장면에 넣은 영상의 원래 소리도 넣기</label>
+        <div class="tts-box">
+          <label class="toggle"><input type="checkbox" id="vidSoundAll"> 장면에 넣은 영상의 원래 소리도 넣기</label>
+          <div id="vidVolRow" style="margin-top:8px"><label class="lbl" for="vidVol">영상 원래 소리 크기 <span id="vidVolVal"></span></label><input type="range" id="vidVol" min="0" max="1" step="0.05">
+            <div class="status">대사나 AI 목소리가 잘 안 들리면 낮춰 주세요. AI 목소리가 나올 때는 '음악 줄이기' 비율만큼 영상 소리도 함께 줄어요.</div></div>
+        </div>
         <div class="tts-box">
           <label class="toggle"><input type="checkbox" id="ctaOn"> <b>마지막에 팔로우 유도 문구 넣기</b></label>
           <div id="ctaRow" class="stack" style="margin-top:8px">
@@ -2211,11 +2215,13 @@ $('#reelDur').addEventListener('input', e => { reel.dur = Number(e.target.value)
 $('#reelMotion').addEventListener('change', e => { reel.motion = e.target.value; saveReel(); if (!playing) showStill(); });
 $('#reelScope').addEventListener('change', e => { reel.scope = e.target.value; saveReel(); syncReelUI(); if (!playing) showStill(); });
 function syncCTAUI(){
-  $('#vidSoundAll').checked = !!reel.moodSound;
+  $('#vidSoundAll').checked = !!reel.moodSound; $('#vidVolRow').hidden = !reel.moodSound;
+  const vv = reel.moodSoundVol == null ? 0.8 : reel.moodSoundVol; $('#vidVol').value = vv; $('#vidVolVal').textContent = Math.round(vv * 100) + '%';
   $('#ctaOn').checked = !!reel.cta; $('#ctaRow').hidden = !reel.cta;
   $('#ctaText').value = reel.ctaText || ''; $('#ctaTextJa').value = reel.ctaTextJa || '';
 }
-$('#vidSoundAll').addEventListener('change', e => { reel.moodSound = e.target.checked; saveReel(); const m = document.getElementById('moodSound'); if (m) m.checked = reel.moodSound; });
+$('#vidVol').addEventListener('input', e => { reel.moodSoundVol = Number(e.target.value); saveReel(); $('#vidVolVal').textContent = Math.round(reel.moodSoundVol * 100) + '%'; try{ sceneVids.forEach(r => { r.v.volume = vidLiveVol(); }); }catch(err){} });
+$('#vidSoundAll').addEventListener('change', e => { reel.moodSound = e.target.checked; saveReel(); $('#vidVolRow').hidden = !reel.moodSound; const m = document.getElementById('moodSound'); if (m) m.checked = reel.moodSound; });
 $('#ctaOn').addEventListener('change', e => { reel.cta = e.target.checked; saveReel(); syncCTAUI(); pickKey = ''; prepPlans(); if (!playing) showStill(); });
 $('#ctaText').addEventListener('input', e => { reel.ctaText = e.target.value; saveReel(); if (!playing) showStill(); });
 $('#ctaTextJa').addEventListener('input', e => { reel.ctaTextJa = e.target.value; saveReel(); if (!playing) showStill(); });
@@ -2448,11 +2454,12 @@ async function prepareFrameAt(T){
   const sc = list[idx]; if (sc && sc.vidKey){ const r = await getSceneVid(sc.vidKey); if (r){ r.v.pause(); await seekVid(r.v, T - acc); } }
 }
 let stillSeekPending = false;
+function vidLiveVol(){ const v = reel.moodSoundVol == null ? 0.8 : reel.moodSoundVol; const duck = reel.tts && reelScenes.some(x => ttsKnown(x.narr)) ? (reel.ttsDuck == null ? 0.35 : reel.ttsDuck) : 1; return Math.max(0, Math.min(1, v * duck)); }
 function drawVidBg(g, sc, t, D, zoomAmt){
   const v = sceneVidNow(sc);
   if (!(v && v.videoWidth)) return false;
   if (playing && !playing.encoding){
-    if (v.paused){ v.muted = !(reel.moodSound); v.volume = reel.moodSoundVol == null ? 0.8 : reel.moodSoundVol; v.play().catch(() => {}); }
+    if (v.paused){ v.muted = !(reel.moodSound); v.volume = vidLiveVol(); v.play().catch(() => {}); }
     const target = v.duration ? t % Math.max(0.1, v.duration - 0.05) : t;
     if (Math.abs(v.currentTime - target) > 0.35) v.currentTime = target;
   } else if (!playing && !stillSeekPending){
@@ -2471,7 +2478,7 @@ function drawMood(g, sc, t, D){
   const v = sceneVidNow(sc);
   if (v && v.videoWidth){
     if (playing && !playing.encoding){
-      if (v.paused){ v.muted = !(reel.moodSound); v.volume = reel.moodSoundVol == null ? 0.8 : reel.moodSoundVol; v.play().catch(() => {}); }
+      if (v.paused){ v.muted = !(reel.moodSound); v.volume = vidLiveVol(); v.play().catch(() => {}); }
       const target = v.duration ? t % Math.max(0.1, v.duration - 0.05) : t;
       if (Math.abs(v.currentTime - target) > 0.35) v.currentTime = target;
     } else if (!playing && !stillSeekPending){
@@ -2815,7 +2822,7 @@ async function renderMix(total){
           const raw = await r.blob.arrayBuffer();
           const dec = await new OfflineAudioContext(2, sr, sr).decodeAudioData(raw);
           const src = off.createBufferSource(); src.buffer = dec; src.loop = true;
-          const g = off.createGain(), vol = reel.moodSoundVol == null ? 0.8 : reel.moodSoundVol;
+          const g = off.createGain(), vol = Math.max(0.0001, (reel.moodSoundVol == null ? 0.8 : reel.moodSoundVol) * (voiceOn ? (reel.ttsDuck == null ? 0.35 : reel.ttsDuck) : 1));
           g.gain.setValueAtTime(0.0001, acc); g.gain.linearRampToValueAtTime(vol, acc + 0.5);
           g.gain.setValueAtTime(vol, Math.max(acc + 0.5, acc + sc.dur - 0.6)); g.gain.linearRampToValueAtTime(0.0001, acc + sc.dur);
           src.connect(g); g.connect(off.destination); src.start(acc); src.stop(acc + sc.dur); any = true;
